@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check": "npm run typecheck && npm run test && npm run build"
+    "check": "npm run typecheck && npm run test && npm run build",
+    "ws:smoke": "npm run typecheck && tsx src/tools/bulk-ws-smoke.ts"
   },
   "keywords": [],
   "author": "",
