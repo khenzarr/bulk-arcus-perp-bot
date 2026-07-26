@@ -25,6 +25,17 @@ const environmentSchema = z.object({
     .default("info"),
 
   ENABLE_TRADING: booleanFromString,
+
+  BULK_HTTP_BASE_URL: z
+    .url()
+    .default("https://exchange-api.bulk.trade/api/v1"),
+
+  HTTP_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .min(1000)
+    .max(30000)
+    .default(10000),
 });
 
 export type AppEnvironment = z.infer<typeof environmentSchema>;
