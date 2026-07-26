@@ -53,6 +53,8 @@ function runPowerShell(
       encoding: "utf8",
       windowsHide: true,
       maxBuffer: 1024 * 1024,
+      timeout: 15_000,
+      killSignal: "SIGTERM",
     }
   );
 
@@ -123,4 +125,5 @@ export function unprotectSecret(
 
   return secret;
 }
+
 
