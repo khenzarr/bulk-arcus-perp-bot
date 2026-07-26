@@ -12,7 +12,8 @@
     "check": "npm run typecheck && npm run test && npm run build",
     "ws:smoke": "npm run typecheck && tsx src/tools/bulk-ws-smoke.ts",
     "ws:observe": "npm run typecheck && tsx src/tools/bulk-ws-observe.ts",
-    "ws:delta-smoke": "npm run typecheck && tsx src/tools/bulk-ws-delta-smoke.ts"
+    "ws:delta-smoke": "npm run typecheck && tsx src/tools/bulk-ws-delta-smoke.ts",
+    "ws:local-book": "npm run typecheck && tsx src/tools/bulk-ws-local-book-smoke.ts"
   },
   "keywords": [],
   "author": "",
