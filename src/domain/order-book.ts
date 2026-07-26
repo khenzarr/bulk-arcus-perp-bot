@@ -25,58 +25,112 @@ const decimalValueSchema = z
     }
   });
 
+function normalizeStringTimestamp(
+  value: string
+): number {
+  const rawTimestamp = BigInt(value);
+
+  if (rawTimestamp <= 0n) {
+    throw new Error("Timestamp must be positive.");
+  }
+
+  let timestampMilliseconds: bigint;
+
+  if (rawTimestamp >= 100_000_000_000_000_000n) {
+    // Nanoseconds -> milliseconds
+    timestampMilliseconds =
+      rawTimestamp / 1_000_000n;
+  } else if (
+    rawTimestamp >= 100_000_000_000_000n
+  ) {
+    // Microseconds -> milliseconds
+    timestampMilliseconds =
+      rawTimestamp / 1_000n;
+  } else if (
+    rawTimestamp >= 100_000_000_000n
+  ) {
+    // Already milliseconds
+    timestampMilliseconds = rawTimestamp;
+  } else {
+    // Seconds -> milliseconds
+    timestampMilliseconds =
+      rawTimestamp * 1_000n;
+  }
+
+  if (
+    timestampMilliseconds >
+    BigInt(Number.MAX_SAFE_INTEGER)
+  ) {
+    throw new Error(
+      "Normalized timestamp is outside the safe integer range."
+    );
+  }
+
+  return Number(timestampMilliseconds);
+}
+
+function normalizeNumberTimestamp(
+  value: number
+): number {
+  if (!Number.isFinite(value) || value <= 0) {
+    throw new Error("Timestamp must be positive.");
+  }
+
+  /*
+   * Large JSON integers may already contain a very small
+   * floating-point error. Math.round prevents a valid
+   * millisecond timestamp from drifting down by 1 ms.
+   */
+  if (value >= 100_000_000_000_000_000) {
+    // Nanoseconds -> milliseconds
+    return Math.round(value / 1_000_000);
+  }
+
+  if (value >= 100_000_000_000_000) {
+    // Microseconds -> milliseconds
+    return Math.round(value / 1_000);
+  }
+
+  if (value >= 100_000_000_000) {
+    // Already milliseconds
+    return Math.round(value);
+  }
+
+  // Seconds -> milliseconds
+  return Math.round(value * 1_000);
+}
+
 const bulkTimestampSchema = z
   .union([
     z.number().finite().positive(),
     z.string().trim().regex(/^\d+$/),
   ])
   .transform((value, context) => {
-    const rawTimestamp =
-      typeof value === "string"
-        ? Number(value)
-        : value;
+    try {
+      const normalizedTimestamp =
+        typeof value === "string"
+          ? normalizeStringTimestamp(value)
+          : normalizeNumberTimestamp(value);
 
-    if (
-      !Number.isFinite(rawTimestamp) ||
-      rawTimestamp <= 0
-    ) {
+      if (
+        !Number.isSafeInteger(normalizedTimestamp) ||
+        normalizedTimestamp <= 0
+      ) {
+        throw new Error(
+          "Normalized timestamp is not a safe positive integer."
+        );
+      }
+
+      return normalizedTimestamp;
+    } catch {
       context.addIssue({
         code: "custom",
-        message: "Expected a valid positive timestamp.",
+        message:
+          "Expected a valid seconds, milliseconds, microseconds, or nanoseconds timestamp.",
       });
 
       return z.NEVER;
     }
-
-    let timestampMilliseconds: number;
-
-    if (rawTimestamp >= 100_000_000_000_000_000) {
-      // Nanoseconds -> milliseconds
-      timestampMilliseconds = rawTimestamp / 1_000_000;
-    } else if (rawTimestamp >= 100_000_000_000_000) {
-      // Microseconds -> milliseconds
-      timestampMilliseconds = rawTimestamp / 1_000;
-    } else if (rawTimestamp >= 100_000_000_000) {
-      // Already milliseconds
-      timestampMilliseconds = rawTimestamp;
-    } else {
-      // Seconds -> milliseconds
-      timestampMilliseconds = rawTimestamp * 1_000;
-    }
-
-    const normalizedTimestamp =
-      Math.floor(timestampMilliseconds);
-
-    if (!Number.isSafeInteger(normalizedTimestamp)) {
-      context.addIssue({
-        code: "custom",
-        message: "Normalized timestamp is outside the safe integer range.",
-      });
-
-      return z.NEVER;
-    }
-
-    return normalizedTimestamp;
   });
 
 export const bulkOrderBookLevelSchema = z.object({
