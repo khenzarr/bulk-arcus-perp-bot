@@ -21,10 +21,25 @@ export const bulkL2SnapshotMessageSchema =
     topic: z.string().min(1),
   });
 
+export const bulkL2DeltaMessageSchema =
+  z.object({
+    type: z.literal("l2Delta"),
+
+    data: z.object({
+      book: bulkL2BookSchema,
+    }),
+
+    topic: z.string().min(1),
+  });
+
 export type BulkSubscriptionResponse = z.infer<
   typeof bulkSubscriptionResponseSchema
 >;
 
 export type BulkL2SnapshotMessage = z.infer<
   typeof bulkL2SnapshotMessageSchema
+>;
+
+export type BulkL2DeltaMessage = z.infer<
+  typeof bulkL2DeltaMessageSchema
 >;
