@@ -29,7 +29,9 @@
     "order:testnet:preview": "npm run typecheck && tsx src/tools/bulk-testnet-alo-order-preview.ts",
     "order:testnet:cancel-preview": "npm run typecheck && tsx src/tools/bulk-testnet-alo-cancel-preview.ts",
     "order:testnet:preflight": "npm run typecheck && tsx src/tools/bulk-testnet-alo-preflight.ts",
-    "order:testnet:lifecycle": "npm run typecheck && tsx src/tools/bulk-testnet-alo-lifecycle.ts"
+    "order:testnet:lifecycle": "npm run typecheck && tsx src/tools/bulk-testnet-alo-lifecycle.ts",
+    "bot:testnet:shadow": "npm run order:testnet:preview && npm run order:testnet:cancel-preview && npm run order:testnet:preflight",
+    "bot:testnet:canary": "tsx src/tools/bulk-testnet-canary.ts"
   },
   "keywords": [],
   "author": "",
