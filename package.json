@@ -25,7 +25,8 @@
     "faucet:testnet:submit": "npm run typecheck && tsx src/tools/bulk-testnet-faucet-submit.ts",
     "agent:testnet:preview": "npm run typecheck && tsx src/tools/bulk-testnet-agent-auth-preview.ts",
     "agent:testnet:submit": "npm run typecheck && tsx src/tools/bulk-testnet-agent-auth-submit.ts",
-    "agent:testnet:verify": "npm run typecheck && tsx src/tools/bulk-testnet-agent-auth-verify.ts"
+    "agent:testnet:verify": "npm run typecheck && tsx src/tools/bulk-testnet-agent-auth-verify.ts",
+    "order:testnet:preview": "npm run typecheck && tsx src/tools/bulk-testnet-alo-order-preview.ts"
   },
   "keywords": [],
   "author": "",
