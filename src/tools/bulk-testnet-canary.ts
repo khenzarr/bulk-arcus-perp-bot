@@ -170,10 +170,31 @@ function runNpmScript(
     `===== npm run ${script} =====`
   );
 
+  /*
+   * npm_execpath points to npm-cli.js when this tool
+   * is started through an npm script.
+   *
+   * Running it directly with the current Node binary
+   * avoids shell interpolation and DEP0190.
+   */
+  const npmExecPath =
+    process.env.npm_execpath;
+
+  if (
+    typeof npmExecPath !==
+      "string" ||
+    npmExecPath.length === 0
+  ) {
+    throw new Error(
+      "npm_execpath is missing. Start this tool with npm run bot:testnet:canary."
+    );
+  }
+
   const result =
     spawnSync(
-      "npm",
+      process.execPath,
       [
+        npmExecPath,
         "run",
         script,
       ],
@@ -185,8 +206,7 @@ function runNpmScript(
           "inherit",
 
         shell:
-          process.platform ===
-          "win32",
+          false,
 
         windowsHide:
           true,
@@ -406,3 +426,4 @@ void main().catch(
     process.exitCode = 1;
   }
 );
+
