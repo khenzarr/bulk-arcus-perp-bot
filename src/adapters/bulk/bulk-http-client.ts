@@ -3,9 +3,19 @@ import {
   type BulkMarket,
 } from "../../domain/market.js";
 
+import {
+  bulkL2BookSchema,
+  type BulkL2Book,
+} from "../../domain/order-book.js";
+
 export interface BulkHttpClientOptions {
   baseUrl: string;
   timeoutMs: number;
+}
+
+export interface GetL2BookOptions {
+  symbol: string;
+  levels: number;
 }
 
 export class BulkHttpClient {
@@ -22,13 +32,30 @@ export class BulkHttpClient {
   }
 
   async getExchangeInfo(): Promise<BulkMarket[]> {
-    const payload = await this.#getJson("exchangeInfo");
+    const url = new URL("exchangeInfo", this.#baseUrl);
+    const payload = await this.#getJson(url);
 
     return bulkExchangeInfoSchema.parse(payload);
   }
 
-  async #getJson(path: string): Promise<unknown> {
-    const url = new URL(path, this.#baseUrl);
+  async getL2Book(
+    options: GetL2BookOptions
+  ): Promise<BulkL2Book> {
+    const url = new URL("l2book", this.#baseUrl);
+
+    url.searchParams.set("type", "l2book");
+    url.searchParams.set("coin", options.symbol);
+    url.searchParams.set(
+      "nlevels",
+      options.levels.toString()
+    );
+
+    const payload = await this.#getJson(url);
+
+    return bulkL2BookSchema.parse(payload);
+  }
+
+  async #getJson(url: URL): Promise<unknown> {
     const abortController = new AbortController();
 
     const timeout = setTimeout(() => {

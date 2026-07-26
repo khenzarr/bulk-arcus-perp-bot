@@ -36,6 +36,19 @@ const environmentSchema = z.object({
     .min(1000)
     .max(30000)
     .default(10000),
+
+  BULK_MARKET: z
+    .string()
+    .trim()
+    .min(3)
+    .default("BTC-USD"),
+
+  BULK_L2_LEVELS: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(100)
+    .default(10),
 });
 
 export type AppEnvironment = z.infer<typeof environmentSchema>;

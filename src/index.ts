@@ -1,5 +1,6 @@
 import { BulkHttpClient } from "./adapters/bulk/bulk-http-client.js";
 import { loadEnvironment } from "./config/env.js";
+import { summarizeOrderBook } from "./market-data/order-book-summary.js";
 import { createLogger } from "./telemetry/logger.js";
 
 async function main(): Promise<void> {
@@ -21,7 +22,6 @@ async function main(): Promise<void> {
   logger.info(
     {
       appEnvironment: environment.APP_ENV,
-      exchange: environment.EXCHANGE,
       botMode: environment.BOT_MODE,
       tradingEnabled: environment.ENABLE_TRADING,
       nodeVersion: process.version,
@@ -42,46 +42,60 @@ async function main(): Promise<void> {
     timeoutMs: environment.HTTP_TIMEOUT_MS,
   });
 
-  logger.info(
-    {
-      endpoint: environment.BULK_HTTP_BASE_URL,
-    },
-    "Loading public Bulk exchange information."
-  );
-
   const markets = await bulkClient.getExchangeInfo();
 
-  const tradingMarkets = markets.filter(
-    (market) => market.status === "TRADING"
+  const selectedMarket = markets.find(
+    (market) => market.symbol === environment.BULK_MARKET
   );
+
+  if (selectedMarket === undefined) {
+    throw new Error(
+      `Configured market ${environment.BULK_MARKET} was not found on Bulk.`
+    );
+  }
+
+  if (selectedMarket.status !== "TRADING") {
+    throw new Error(
+      `Configured market ${selectedMarket.symbol} is not trading.`
+    );
+  }
 
   logger.info(
     {
       totalMarkets: markets.length,
-      tradingMarkets: tradingMarkets.length,
-      suspendedMarkets: markets.filter(
-        (market) => market.status === "SUSPENDED"
-      ).length,
-      closedMarkets: markets.filter(
-        (market) => market.status === "CLOSED"
-      ).length,
+      selectedMarket: selectedMarket.symbol,
+      tickSize: selectedMarket.tickSize,
+      lotSize: selectedMarket.lotSize,
+      minNotional: selectedMarket.minNotional,
+      maxLeverage: selectedMarket.maxLeverage,
     },
-    "Bulk exchange information validated."
+    "Bulk market configuration validated."
   );
 
-  console.table(
-    markets.map((market) => ({
-      symbol: market.symbol,
-      status: market.status,
-      tickSize: market.tickSize,
-      lotSize: market.lotSize,
-      minNotional: market.minNotional,
-      maxLeverage: market.maxLeverage,
-    }))
+  const orderBook = await bulkClient.getL2Book({
+    symbol: selectedMarket.symbol,
+    levels: environment.BULK_L2_LEVELS,
+  });
+
+  const summary = summarizeOrderBook(orderBook);
+
+  console.table([summary]);
+
+  logger.info(
+    {
+      symbol: summary.symbol,
+      bestBid: summary.bestBid,
+      bestAsk: summary.bestAsk,
+      midPrice: summary.midPrice,
+      spread: summary.spread,
+      spreadBps: summary.spreadBps,
+      snapshotAgeMs: summary.snapshotAgeMs,
+    },
+    "Bulk L2 order book snapshot validated."
   );
 
   logger.info(
-    "Read-only REST check completed. No wallet loaded and no order submitted."
+    "Read-only market data check completed. No wallet loaded and no order submitted."
   );
 }
 
