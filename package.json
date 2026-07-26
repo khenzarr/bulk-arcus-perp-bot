@@ -22,7 +22,8 @@
     "keys:testnet:check": "npm run typecheck && tsx src/tools/bulk-testnet-keystore-check.ts",
     "ws:account-probe": "npm run typecheck && tsx src/tools/bulk-ws-account-probe.ts",
     "faucet:testnet:preview": "npm run typecheck && tsx src/tools/bulk-testnet-faucet-preview.ts",
-    "faucet:testnet:submit": "npm run typecheck && tsx src/tools/bulk-testnet-faucet-submit.ts"
+    "faucet:testnet:submit": "npm run typecheck && tsx src/tools/bulk-testnet-faucet-submit.ts",
+    "agent:testnet:preview": "npm run typecheck && tsx src/tools/bulk-testnet-agent-auth-preview.ts"
   },
   "keywords": [],
   "author": "",
