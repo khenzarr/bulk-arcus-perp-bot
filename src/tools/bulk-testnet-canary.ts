@@ -245,6 +245,26 @@ async function main(): Promise<void> {
     );
   }
 
+  const killSwitchPath =
+    resolve(
+      ".state",
+      "BULK_KILL_SWITCH"
+    );
+
+  if (
+    existsSync(
+      killSwitchPath
+    )
+  ) {
+    throw new Error(
+      [
+        "Bulk kill switch is active.",
+        "No preview, signature or network request will be created.",
+        `Remove only after inspection: ${killSwitchPath}`,
+      ].join("\n")
+    );
+  }
+
   /*
    * Generate one fresh order intent and perform all
    * read-only safety checks first.
@@ -426,4 +446,3 @@ void main().catch(
     process.exitCode = 1;
   }
 );
-
