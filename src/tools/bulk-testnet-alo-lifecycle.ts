@@ -44,6 +44,10 @@ import {
 } from "../config/env.js";
 
 import {
+  assertTradingRiskAllowed,
+} from "../risk/trading-risk.js";
+
+import {
   unprotectSecret,
 } from "../security/windows-dpapi-key-store.js";
 
@@ -166,6 +170,9 @@ const preflightSchema =
       z.literal("ALO"),
 
     notional:
+      z.string().min(1),
+
+    freshDistanceBps:
       z.string().min(1),
 
     positionCount:
@@ -329,6 +336,7 @@ type AccountState = {
   openOrdersQueryCount: number;
   marginNotional: string;
   marginUsed: string;
+  availableBalance: string;
   agentAuthorized: boolean;
   targetOrderPresent: boolean;
 };
@@ -581,6 +589,12 @@ async function queryAccountState(
       fullAccount
         .margin
         .marginUsed
+        .toString(),
+
+    availableBalance:
+      fullAccount
+        .margin
+        .availableBalance
         .toString(),
 
     agentAuthorized:
@@ -942,6 +956,71 @@ async function main(): Promise<void> {
     "Agent authorization disappeared."
   );
 
+  const riskDecision =
+    assertTradingRiskAllowed({
+      symbol:
+        preview.symbol,
+
+      side:
+        preview.side,
+
+      orderType:
+        preview.orderType,
+
+      timeInForce:
+        preview.timeInForce,
+
+      reduceOnly:
+        preview.reduceOnly,
+
+      price:
+        preview.price,
+
+      size:
+        preview.size,
+
+      orderNotional:
+        preview.notional,
+
+      distanceBps:
+        preflight
+          .freshDistanceBps,
+
+      marketDataAgeMs:
+        preflightAgeMs,
+
+      account: {
+        availableBalance:
+          initialState
+            .availableBalance,
+
+        grossNotional:
+          initialState
+            .marginNotional,
+
+        marginUsed:
+          initialState
+            .marginUsed,
+
+        positionCount:
+          initialState
+            .positionCount,
+
+        openOrderCount:
+          Math.max(
+            initialState
+              .fullAccountOpenOrderCount,
+
+            initialState
+              .openOrdersQueryCount
+          ),
+
+        agentAuthorized:
+          initialState
+            .agentAuthorized,
+      },
+    });
+
   const stateDirectory =
     resolve(".state");
 
@@ -955,7 +1034,7 @@ async function main(): Promise<void> {
   const lockPath =
     resolve(
       stateDirectory,
-      "bulk-testnet-alo-lifecycle-submit.json"
+      `bulk-testnet-alo-lifecycle-${preview.orderId}.json`
     );
 
   if (existsSync(lockPath)) {
@@ -1025,6 +1104,15 @@ async function main(): Promise<void> {
     maxOrderNotional:
       MAX_ORDER_NOTIONAL
         .toString(),
+
+    riskAllowed:
+      riskDecision.allowed,
+
+    riskViolations:
+      riskDecision.violations,
+
+    riskMetrics:
+      riskDecision.metrics,
 
     orderPostCount:
       0,
@@ -1774,3 +1862,4 @@ void main().catch(
     process.exitCode = 1;
   }
 );
+
