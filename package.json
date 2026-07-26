@@ -17,7 +17,9 @@
     "signing:offline": "npm run typecheck && tsx src/tools/bulk-offline-signing-smoke.ts",
     "patch:bulk-types": "node scripts/patch-bulk-keychain-types.mjs",
     "pretypecheck": "npm run patch:bulk-types",
-    "prebuild": "npm run patch:bulk-types"
+    "prebuild": "npm run patch:bulk-types",
+    "keys:testnet:init": "npm run typecheck && tsx src/tools/bulk-testnet-keystore-init.ts",
+    "keys:testnet:check": "npm run typecheck && tsx src/tools/bulk-testnet-keystore-check.ts"
   },
   "keywords": [],
   "author": "",
