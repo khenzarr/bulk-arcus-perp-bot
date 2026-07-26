@@ -20,7 +20,8 @@
     "prebuild": "npm run patch:bulk-types",
     "keys:testnet:init": "npm run typecheck && tsx src/tools/bulk-testnet-keystore-init.ts",
     "keys:testnet:check": "npm run typecheck && tsx src/tools/bulk-testnet-keystore-check.ts",
-    "ws:account-probe": "npm run typecheck && tsx src/tools/bulk-ws-account-probe.ts"
+    "ws:account-probe": "npm run typecheck && tsx src/tools/bulk-ws-account-probe.ts",
+    "faucet:testnet:preview": "npm run typecheck && tsx src/tools/bulk-testnet-faucet-preview.ts"
   },
   "keywords": [],
   "author": "",
