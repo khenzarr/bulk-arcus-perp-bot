@@ -176,6 +176,10 @@ async function main(): Promise<void> {
       socket.on(
         "message",
         (rawData: RawData) => {
+          if (settled) {
+            return;
+          }
+
           try {
             const payload =
               JSON.parse(
@@ -344,5 +348,6 @@ void main().catch((error: unknown) => {
 
   process.exitCode = 1;
 });
+
 
 
