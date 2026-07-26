@@ -28,7 +28,8 @@
     "agent:testnet:verify": "npm run typecheck && tsx src/tools/bulk-testnet-agent-auth-verify.ts",
     "order:testnet:preview": "npm run typecheck && tsx src/tools/bulk-testnet-alo-order-preview.ts",
     "order:testnet:cancel-preview": "npm run typecheck && tsx src/tools/bulk-testnet-alo-cancel-preview.ts",
-    "order:testnet:preflight": "npm run typecheck && tsx src/tools/bulk-testnet-alo-preflight.ts"
+    "order:testnet:preflight": "npm run typecheck && tsx src/tools/bulk-testnet-alo-preflight.ts",
+    "order:testnet:lifecycle": "npm run typecheck && tsx src/tools/bulk-testnet-alo-lifecycle.ts"
   },
   "keywords": [],
   "author": "",
