@@ -35,6 +35,11 @@ import {
 } from "../config/env.js";
 
 import {
+  createOrderIntent,
+  preparePassiveOrder,
+} from "../strategy/order-intent.js";
+
+import {
   unprotectSecret,
 } from "../security/windows-dpapi-key-store.js";
 
@@ -585,75 +590,109 @@ async function main(): Promise<void> {
     "Preview buy price must remain below best ask."
   );
 
-  const targetNotional =
-    Decimal.max(
-      market.minNotional
-        .mul(2),
-      new Decimal(2)
+  const intent =
+    createOrderIntent({
+      symbol:
+        "BTC-USD",
+
+      side:
+        "BUY",
+
+      targetNotional:
+        Decimal.max(
+          market.minNotional
+            .mul(2),
+
+          new Decimal(2)
+        ),
+
+      passiveDistanceBps:
+        new Decimal(50),
+
+      reduceOnly:
+        false,
+    });
+
+  const preparedIntent =
+    preparePassiveOrder(
+      intent,
+
+      {
+        bestBid,
+        bestAsk,
+      },
+
+      {
+        tickSize:
+          market.tickSize,
+
+        lotSize:
+          market.lotSize,
+
+        minNotional:
+          market.minNotional,
+
+        pricePrecision:
+          market.pricePrecision,
+
+        sizePrecision:
+          market.sizePrecision,
+      }
     );
 
-  let size =
-    targetNotional
-      .div(price)
-      .div(
-        market.lotSize
-      )
-      .ceil()
-      .mul(
-        market.lotSize
-      )
-      .toDecimalPlaces(
-        market.sizePrecision,
-        Decimal.ROUND_UP
-      );
-
-  if (
-    size
-      .mul(price)
-      .lt(targetNotional)
-  ) {
-    size =
-      size
-        .add(
-          market.lotSize
-        )
-        .toDecimalPlaces(
-          market.sizePrecision,
-          Decimal.ROUND_UP
-        );
-  }
-
-  const notional =
-    size.mul(price);
+  assert.equal(
+    preparedIntent.isBuy,
+    true,
+    "Preview intent must remain BUY."
+  );
 
   assert.equal(
-    size.gt(0),
+    preparedIntent
+      .price
+      .eq(price),
+
     true,
-    "Calculated size must be positive."
+    "OrderIntent price diverged from the legacy preview price."
+  );
+
+  const targetNotional =
+    intent.targetNotional;
+
+  const size =
+    preparedIntent.size;
+
+  const notional =
+    preparedIntent.notional;
+
+  const priceNumber =
+    price.toNumber();
+
+  const sizeNumber =
+    size.toNumber();
+
+  assert.equal(
+    Number.isFinite(
+      priceNumber
+    ),
+    true,
+    "Prepared price number must be finite."
+  );
+
+  assert.equal(
+    Number.isFinite(
+      sizeNumber
+    ),
+    true,
+    "Prepared size number must be finite."
   );
 
   assert.equal(
     notional.gte(
-      market.minNotional
+      targetNotional
     ),
     true,
-    "Calculated order does not satisfy minimum notional."
+    "Prepared notional is below the target."
   );
-
-  const priceNumber =
-    Number(
-      price.toFixed(
-        market.pricePrecision
-      )
-    );
-
-  const sizeNumber =
-    Number(
-      size.toFixed(
-        market.sizePrecision
-      )
-    );
-
   const order:
     OrderInput = {
       type:
