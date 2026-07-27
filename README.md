@@ -93,3 +93,29 @@ Before every commit:
     npm.cmd run check
 
 Never stage `.env`, secrets, private keys, signed payloads or `.state` evidence.
+## Local read-only dashboard
+
+Start the local evidence dashboard:
+
+```powershell
+$env:BOT_MODE = "read-only"
+$env:ENABLE_TRADING = "false"
+$env:BULK_DASHBOARD_PORT = "4310"
+
+npm.cmd run dashboard:local
+```
+
+Open:
+
+```text
+http://127.0.0.1:4310
+```
+
+Dashboard V1 reads only the local preview, preflight and soak evidence under `.state/`. It has no order, cancellation, signing or private-key controls.
+
+The conservative risk profile is observation-only in Dashboard V1:
+
+- Allowed leverage: 2x and 3x.
+- Long minimum liquidation distance: 30%.
+- Short minimum liquidation distance: 50%.
+- Execution remains blocked until those rules are enforced by the central risk engine.
