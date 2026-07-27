@@ -8,30 +8,29 @@ import {
   inspectLeverageSettingsActions,
 } from "../src/risk/leverage-settings-action.js";
 
-function validAction():
-  string {
+function validAction(
+  leverage:
+    2 |
+    3 =
+      2
+): string {
   return JSON.stringify([
     {
-      userSettings: {
-        maxLeverage: [
-          {
-            symbol:
-              "BTC-USD",
-
-            leverage:
-              2,
-          },
-        ],
+      updateUserSettings: {
+        m: {
+          "BTC-USD":
+            leverage,
+        },
       },
     },
   ]);
 }
 
 describe(
-  "Leverage settings action inspection",
+  "Native leverage settings action inspection",
   () => {
     it(
-      "accepts one exact BTC-USD 2x settings action",
+      "accepts the exact native BTC-USD 2x action",
       () => {
         const result =
           inspectLeverageSettingsActions(
@@ -44,69 +43,87 @@ describe(
           result
             .topLevelActionKeys
         ).toEqual([
-          "userSettings",
+          "updateUserSettings",
         ]);
 
         expect(
           result
             .symbolPaths
-            .length
-        ).toBeGreaterThan(
-          0
-        );
+        ).toEqual([
+          "$[0].updateUserSettings.m.BTC-USD",
+        ]);
 
         expect(
           result
             .leveragePaths
-            .length
-        ).toBeGreaterThan(
-          0
-        );
-      }
-    );
-
-    it(
-      "produces a deterministic canonical digest",
-      () => {
-        const first =
-          inspectLeverageSettingsActions(
-            validAction(),
-            "BTC-USD",
-            2
-          );
-
-        const second =
-          inspectLeverageSettingsActions(
-            validAction(),
-            "BTC-USD",
-            2
-          );
+        ).toEqual([
+          "$[0].updateUserSettings.m.BTC-USD",
+        ]);
 
         expect(
-          first.actionDigest
+          result
+            .actionBytes
         ).toBe(
-          second.actionDigest
-        );
-
-        expect(
-          first.actionDigest
-        ).toMatch(
-          /^[a-f0-9]{64}$/
+          44
         );
       }
     );
 
     it(
-      "rejects a missing BTC-USD symbol",
+      "produces the observed deterministic native digest",
+      () => {
+        const result =
+          inspectLeverageSettingsActions(
+            validAction(),
+            "BTC-USD",
+            2
+          );
+
+        expect(
+          result.actionDigest
+        ).toBe(
+          "2678afe673be49ce5dfff05593475d9baf00592a91009bc95522f8b2ca178ddb"
+        );
+      }
+    );
+
+    it(
+      "accepts the same native structure for an allowed 3x target",
+      () => {
+        const result =
+          inspectLeverageSettingsActions(
+            validAction(
+              3
+            ),
+            "BTC-USD",
+            3
+          );
+
+        expect(
+          result.actions[0]
+            .updateUserSettings
+            .m[
+              "BTC-USD"
+            ]
+        ).toBe(
+          3
+        );
+      }
+    );
+
+    it(
+      "rejects a wrong market key",
       () => {
         expect(
           () =>
             inspectLeverageSettingsActions(
               JSON.stringify([
                 {
-                  userSettings: {
-                    leverage:
-                      2,
+                  updateUserSettings: {
+                    m: {
+                      "ETH-USD":
+                        2,
+                    },
                   },
                 },
               ]),
@@ -125,51 +142,42 @@ describe(
         expect(
           () =>
             inspectLeverageSettingsActions(
-              JSON.stringify([
-                {
-                  userSettings: {
-                    symbol:
-                      "BTC-USD",
-
-                    leverage:
-                      3,
-                  },
-                },
-              ]),
+              validAction(
+                3
+              ),
               "BTC-USD",
               2
             )
         ).toThrow(
-          "leverage value"
+          "requested value"
         );
       }
     );
 
     it(
-      "rejects multiple or structurally ambiguous actions",
+      "rejects multiple markets or any extra structure",
       () => {
         expect(
           () =>
             inspectLeverageSettingsActions(
               JSON.stringify([
                 {
-                  first: {
-                    symbol:
-                      "BTC-USD",
+                  updateUserSettings: {
+                    m: {
+                      "BTC-USD":
+                        2,
 
-                    leverage:
-                      2,
+                      "ETH-USD":
+                        2,
+                    },
                   },
-
-                  second:
-                    true,
                 },
               ]),
               "BTC-USD",
               2
             )
         ).toThrow(
-          "one top-level action"
+          "exactly one market"
         );
 
         expect(
@@ -177,17 +185,62 @@ describe(
             inspectLeverageSettingsActions(
               JSON.stringify([
                 {
-                  userSettings: {
-                    symbol:
-                      "BTC-USD",
+                  updateUserSettings: {
+                    m: {
+                      "BTC-USD":
+                        2,
+                    },
 
-                    leverage:
-                      2,
+                    extra:
+                      true,
+                  },
+                },
+              ]),
+              "BTC-USD",
+              2
+            )
+        ).toThrow();
+
+        expect(
+          () =>
+            inspectLeverageSettingsActions(
+              JSON.stringify([
+                {
+                  updateUserSettings: {
+                    m: {
+                      "BTC-USD":
+                        2,
+                    },
+                  },
+
+                  extra:
+                    true,
+                },
+              ]),
+              "BTC-USD",
+              2
+            )
+        ).toThrow();
+
+        expect(
+          () =>
+            inspectLeverageSettingsActions(
+              JSON.stringify([
+                {
+                  updateUserSettings: {
+                    m: {
+                      "BTC-USD":
+                        2,
+                    },
                   },
                 },
                 {
-                  extra:
-                    true,
+                  updateUserSettings: {
+                    m: {
+                      "BTC-USD":
+                        2,
+                    },
+                  },
                 },
               ]),
               "BTC-USD",

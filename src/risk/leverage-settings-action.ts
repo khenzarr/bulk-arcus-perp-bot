@@ -6,25 +6,34 @@ import {
   z,
 } from "zod";
 
-const actionObjectSchema =
-  z.record(
-    z.string(),
-    z.unknown()
-  );
+const allowedTargetLeverageSchema =
+  z.union([
+    z.literal(2),
+    z.literal(3),
+  ]);
 
-const actionEnvelopeSchema =
-  z.array(
-    actionObjectSchema
-  ).length(1);
+const nativeLeverageSettingsActionsSchema =
+  z.tuple([
+    z.object({
+      updateUserSettings:
+        z.object({
+          m:
+            z.record(
+              z.string(),
+              allowedTargetLeverageSchema
+            ),
+        }).strict(),
+    }).strict(),
+  ]);
+
+export type NativeLeverageSettingsActions =
+  z.infer<
+    typeof nativeLeverageSettingsActionsSchema
+  >;
 
 export type LeverageSettingsActionInspection = {
   actions:
-    Array<
-      Record<
-        string,
-        unknown
-      >
-    >;
+    NativeLeverageSettingsActions;
 
   canonicalActionsJson:
     string;
@@ -44,74 +53,6 @@ export type LeverageSettingsActionInspection = {
   leveragePaths:
     string[];
 };
-
-function collectExactScalarPaths(
-  value: unknown,
-  predicate:
-    (
-      candidate: unknown
-    ) => boolean,
-  path =
-    "$"
-): string[] {
-  if (
-    predicate(
-      value
-    )
-  ) {
-    return [
-      path,
-    ];
-  }
-
-  if (
-    Array.isArray(
-      value
-    )
-  ) {
-    return value.flatMap(
-      (
-        entry,
-        index
-      ) =>
-        collectExactScalarPaths(
-          entry,
-          predicate,
-          `${path}[${index}]`
-        )
-    );
-  }
-
-  if (
-    typeof value !==
-      "object" ||
-    value ===
-      null
-  ) {
-    return [];
-  }
-
-  return Object
-    .entries(
-      value as Record<
-        string,
-        unknown
-      >
-    )
-    .flatMap(
-      (
-        [
-          key,
-          entry,
-        ]
-      ) =>
-        collectExactScalarPaths(
-          entry,
-          predicate,
-          `${path}.${key}`
-        )
-    );
-}
 
 function digest(
   value: string
@@ -150,71 +91,57 @@ export function inspectLeverageSettingsActions(
   }
 
   const actions =
-    actionEnvelopeSchema.parse(
+    nativeLeverageSettingsActionsSchema.parse(
       parsed
     );
 
   const action =
     actions[0];
 
-  if (
-    action ===
-      undefined
-  ) {
-    throw new Error(
-      "Leverage settings action is missing."
-    );
-  }
+  const leverageMap =
+    action
+      .updateUserSettings
+      .m;
 
-  const topLevelActionKeys =
+  const symbols =
     Object.keys(
-      action
-    ).sort();
+      leverageMap
+    );
 
   if (
-    topLevelActionKeys.length !==
+    symbols.length !==
       1
   ) {
     throw new Error(
-      "Leverage settings transaction must contain exactly one top-level action."
+      "Native leverage settings action must contain exactly one market."
     );
   }
 
-  const symbolPaths =
-    collectExactScalarPaths(
-      action,
-      (value) =>
-        value ===
-        expectedSymbol
-    );
+  const [
+    actualSymbol,
+  ] =
+    symbols;
 
   if (
-    symbolPaths.length ===
-      0
+    actualSymbol !==
+      expectedSymbol
   ) {
     throw new Error(
-      "Leverage settings action does not contain the expected BTC-USD symbol."
+      "Native leverage settings action market does not match BTC-USD."
     );
   }
 
-  const leveragePaths =
-    collectExactScalarPaths(
-      action,
-      (value) =>
-        value ===
-          expectedLeverage ||
-        value ===
-          String(
-            expectedLeverage
-          )
-    );
+  const actualLeverage =
+    leverageMap[
+      expectedSymbol
+    ];
 
   if (
-    leveragePaths.length ===
-      0
+    actualLeverage !==
+      expectedLeverage
   ) {
     throw new Error(
-      "Leverage settings action does not contain the expected leverage value."
+      "Native leverage settings action leverage does not match the requested value."
     );
   }
 
@@ -239,10 +166,16 @@ export function inspectLeverageSettingsActions(
         "utf8"
       ),
 
-    topLevelActionKeys,
+    topLevelActionKeys: [
+      "updateUserSettings",
+    ],
 
-    symbolPaths,
+    symbolPaths: [
+      "$[0].updateUserSettings.m.BTC-USD",
+    ],
 
-    leveragePaths,
+    leveragePaths: [
+      "$[0].updateUserSettings.m.BTC-USD",
+    ],
   };
 }
