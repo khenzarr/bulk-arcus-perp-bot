@@ -33,7 +33,8 @@
     "bot:testnet:shadow": "npm run order:testnet:preview && npm run order:testnet:cancel-preview && npm run order:testnet:preflight",
     "bot:testnet:canary": "tsx src/tools/bulk-testnet-canary.ts",
     "bot:testnet:soak": "tsx src/tools/bulk-testnet-shadow-soak.ts",
-    "dashboard:local": "npm run typecheck && tsx src/dashboard/dashboard-main.ts"
+    "dashboard:local": "npm run typecheck && tsx src/dashboard/dashboard-main.ts",
+    "risk:testnet:evidence": "npm run typecheck && tsx src/tools/bulk-testnet-risk-evidence.ts"
   },
   "keywords": [],
   "author": "",

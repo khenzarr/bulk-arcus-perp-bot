@@ -44,6 +44,11 @@ import {
 } from "../config/env.js";
 
 import {
+  assertRiskEvidenceMatchesCandidate,
+  riskEvidenceV2Schema,
+} from "../risk/risk-evidence.js";
+
+import {
   assertTradingRiskAllowed,
 } from "../risk/trading-risk.js";
 
@@ -968,6 +973,55 @@ async function main(): Promise<void> {
     "Agent authorization disappeared."
   );
 
+  const riskEvidencePath =
+    resolve(
+      ".state",
+      "bulk-testnet-risk-evidence-v2.json"
+    );
+
+  if (
+    !existsSync(
+      riskEvidencePath
+    )
+  ) {
+    throw new Error(
+      "Risk Evidence V2 is missing. Run risk:testnet:evidence after the read-only shadow pipeline."
+    );
+  }
+
+  const riskEvidence =
+    riskEvidenceV2Schema.parse(
+      readJson(
+        riskEvidencePath
+      )
+    );
+
+  assertRiskEvidenceMatchesCandidate(
+    riskEvidence,
+    {
+      orderId:
+        preview.orderId,
+
+      symbol:
+        preview.symbol,
+
+      side:
+        preview.side,
+
+      price:
+        preview.price,
+
+      size:
+        preview.size,
+
+      notional:
+        preview.notional,
+
+      maxAgeMs:
+        MAX_PREFLIGHT_AGE_MS,
+    }
+  );
+
   const riskDecision =
     assertTradingRiskAllowed({
       symbol:
@@ -1033,38 +1087,89 @@ async function main(): Promise<void> {
       },
 
       leverage:
-        (
-          typeof preflight
-            .btcLeverage ===
-            "string" ||
-          typeof preflight
-            .btcLeverage ===
-            "number"
-        )
-          ? preflight
-              .btcLeverage
+        riskEvidence
+          .evidence
+          .leverage
+          .status ===
+        "available"
+          ? riskEvidence
+              .evidence
+              .leverage
+              .value
           : null,
 
       stopLoss: {
         present:
-          false,
+          riskEvidence
+            .evidence
+            .stopLoss
+            .status ===
+          "available" &&
+          riskEvidence
+            .evidence
+            .stopLoss
+            .present,
 
         price:
-          null,
+          riskEvidence
+            .evidence
+            .stopLoss
+            .status ===
+          "available"
+            ? riskEvidence
+                .evidence
+                .stopLoss
+                .price
+            : null,
       },
 
       liquidationPrice:
-        null,
+        riskEvidence
+          .evidence
+          .liquidation
+          .status ===
+        "available"
+          ? riskEvidence
+              .evidence
+              .liquidation
+              .price
+          : null,
 
       selfTradePrevention:
-        false,
+        riskEvidence
+          .evidence
+          .selfTradePrevention
+          .status ===
+        "available" &&
+        riskEvidence
+          .evidence
+          .selfTradePrevention
+          .enabled,
 
       performance: {
         dailyRealizedPnl:
-          null,
+          riskEvidence
+            .evidence
+            .performance
+            .status ===
+          "available"
+            ? riskEvidence
+                .evidence
+                .performance
+                .dailyRealizedPnl
+            : null,
 
         consecutiveLosses:
-          null,
+          riskEvidence
+            .evidence
+            .performance
+            .status ===
+          "available"
+            ? riskEvidence
+                .evidence
+                .performance
+                .consecutiveLosses
+            : null,
       },
     });
 

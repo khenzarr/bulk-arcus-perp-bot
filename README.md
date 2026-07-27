@@ -161,3 +161,24 @@ Risk Engine V2 enforces:
 - Lock after 3 consecutive losses.
 
 The existing testnet lifecycle does not yet produce stop-loss, liquidation-distance, self-trade-prevention or performance evidence. It therefore remains blocked at the central risk decision before any order submission. The current Bulk BTC leverage setting is also rejected while it remains outside the 2x/3x allowlist.
+
+## Risk Evidence V2
+
+Generate an explicit, versioned risk-evidence envelope after the read-only shadow pipeline:
+
+```powershell
+npm.cmd run bot:testnet:shadow
+npm.cmd run risk:testnet:evidence
+```
+
+Risk Evidence V2 reads only local `.state` preview and preflight files. It performs zero network requests, does not read a private key, does not sign, and does not submit an order.
+
+Current evidence classification:
+
+- Exchange-sourced and available: current market leverage, account balance, margin, positions and open-order counts.
+- Strategy-sourced and unavailable: candidate-specific stop-loss plan.
+- Exchange-risk sourced and unavailable: verified liquidation price.
+- Exchange-capability sourced and unavailable: self-trade-prevention guarantee.
+- Fills or ledger sourced and unavailable: daily realized PnL and consecutive-loss count.
+
+The lifecycle requires a fresh matching Risk Evidence V2 file and reevaluates the central risk decision. Missing evidence remains fail-closed. With the current 40x leverage and unavailable evidence sources, execution remains blocked before any private-key loading or order submission.
