@@ -243,3 +243,44 @@ SET BTC-USD LEVERAGE TO 2X
 ```
 
 No submit command is implemented by this phase.
+
+## Leverage Settings Execution Gate V1
+
+This phase adds three separate commands:
+
+```powershell
+npm.cmd run leverage:testnet:signed-preview
+npm.cmd run leverage:testnet:submit
+npm.cmd run leverage:testnet:verify
+```
+
+The signed preview decrypts the DPAPI-protected account key locally and calls the verified owner method:
+
+```typescript
+signUserSettings(
+  [
+    {
+      symbol: "BTC-USD",
+      leverage: 2,
+    },
+  ],
+  nonce
+)
+```
+
+It persists only action metadata and SHA-256 digests. It never persists the signature, canonical actions, signed request, or private key and performs zero network requests.
+
+The submit command is a dedicated Bulk testnet account-settings operation, not a trading-engine action. It keeps `BOT_MODE` non-execute and `ENABLE_TRADING=false`, requires the kill switch, a fresh intent, a fresh signed preview, a flat account, four exact confirmations, and a matching canonical action digest. It creates an exclusive one-shot lock before one POST to the pinned Bulk `/order` endpoint. Automatic retry is disabled.
+
+The verify command is read-only. After any accepted, unknown, or delayed response, rerun only verification; never delete the one-shot lock and never resubmit.
+
+Required submit environment confirmations:
+
+```text
+BULK_TESTNET_LEVERAGE_CONFIRM=SET BTC-USD LEVERAGE TO 2X
+BULK_TESTNET_LEVERAGE_ACCOUNT_CONFIRM=<exact saved account public key>
+BULK_TESTNET_LEVERAGE_TARGET_CONFIRM=2
+BULK_TESTNET_LEVERAGE_ACTION_DIGEST_CONFIRM=<exact signed-preview action digest>
+```
+
+General live trading, lifecycle, canary, and real-money execution remain disabled.
