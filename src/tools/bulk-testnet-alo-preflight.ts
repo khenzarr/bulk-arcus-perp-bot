@@ -101,7 +101,10 @@ const orderPreviewSchema =
       z.literal("BTC-USD"),
 
     side:
-      z.literal("BUY"),
+      z.enum([
+        "BUY",
+        "SELL",
+      ]),
 
     orderType:
       z.literal("LIMIT"),
@@ -879,32 +882,74 @@ async function main(): Promise<void> {
     "Fresh L2 order book is crossed."
   );
 
-  assert.equal(
-    previewPrice.lt(bestBid),
-    true,
-    "Preview buy price is no longer below the fresh best bid."
-  );
+  const isBuy =
+    orderPreview.side ===
+    "BUY";
+
+  const referencePrice =
+    isBuy
+      ? bestBid
+      : bestAsk;
+
+  const remainsPassive =
+    isBuy
+      ? previewPrice.lt(
+          bestBid
+        )
+      : previewPrice.gt(
+          bestAsk
+        );
 
   assert.equal(
-    previewPrice.lt(bestAsk),
+    remainsPassive,
     true,
-    "Preview buy price would cross the fresh best ask."
+    isBuy
+      ? "Preview buy price is no longer below the fresh best bid."
+      : "Preview sell price is no longer above the fresh best ask."
+  );
+
+  const avoidsCrossing =
+    isBuy
+      ? previewPrice.lt(
+          bestAsk
+        )
+      : previewPrice.gt(
+          bestBid
+        );
+
+  assert.equal(
+    avoidsCrossing,
+    true,
+    isBuy
+      ? "Preview buy price would cross the fresh best ask."
+      : "Preview sell price would cross the fresh best bid."
   );
 
   const distanceBps =
-    bestBid
-      .minus(
-        previewPrice
-      )
-      .div(bestBid)
-      .mul(10_000);
+    isBuy
+      ? referencePrice
+          .minus(
+            previewPrice
+          )
+          .div(
+            referencePrice
+          )
+          .mul(10_000)
+      : previewPrice
+          .minus(
+            referencePrice
+          )
+          .div(
+            referencePrice
+          )
+          .mul(10_000);
 
   assert.equal(
     distanceBps.gte(
       MIN_DISTANCE_BPS
     ),
     true,
-    "Preview price is too close to the fresh best bid."
+    "Preview price is too close to the fresh market reference."
   );
 
   assert.equal(
@@ -912,7 +957,7 @@ async function main(): Promise<void> {
       MAX_DISTANCE_BPS
     ),
     true,
-    "Preview price is too far from the fresh best bid."
+    "Preview price is too far from the fresh market reference."
   );
 
   const report = {
@@ -1116,6 +1161,9 @@ async function main(): Promise<void> {
 
       freshBestBid:
         report.freshBestBid,
+
+      freshBestAsk:
+        report.freshBestAsk,
 
       distanceBps:
         report
