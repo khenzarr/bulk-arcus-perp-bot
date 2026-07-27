@@ -1031,6 +1031,41 @@ async function main(): Promise<void> {
           initialState
             .agentAuthorized,
       },
+
+      leverage:
+        (
+          typeof preflight
+            .btcLeverage ===
+            "string" ||
+          typeof preflight
+            .btcLeverage ===
+            "number"
+        )
+          ? preflight
+              .btcLeverage
+          : null,
+
+      stopLoss: {
+        present:
+          false,
+
+        price:
+          null,
+      },
+
+      liquidationPrice:
+        null,
+
+      selfTradePrevention:
+        false,
+
+      performance: {
+        dailyRealizedPnl:
+          null,
+
+        consecutiveLosses:
+          null,
+      },
     });
 
   const stateDirectory =

@@ -7,6 +7,11 @@ type NumericInput =
   | number
   | Decimal;
 
+type OptionalNumericInput =
+  | NumericInput
+  | null
+  | undefined;
+
 export type TradingRiskLimits = {
   allowedSymbols:
     readonly string[];
@@ -16,6 +21,9 @@ export type TradingRiskLimits = {
 
   allowedTimeInForce:
     readonly string[];
+
+  allowedLeverage:
+    readonly number[];
 
   minAvailableBalance:
     NumericInput;
@@ -29,6 +37,9 @@ export type TradingRiskLimits = {
   maxOpenOrders:
     number;
 
+  maxPositionCount:
+    number;
+
   maxMarketDataAgeMs:
     number;
 
@@ -38,7 +49,31 @@ export type TradingRiskLimits = {
   maxDistanceBps:
     NumericInput;
 
+  maxOrderMarginPct:
+    NumericInput;
+
+  maxTotalMarginPct:
+    NumericInput;
+
+  minLongLiquidationDistancePct:
+    NumericInput;
+
+  minShortLiquidationDistancePct:
+    NumericInput;
+
+  maxDailyLossPct:
+    NumericInput;
+
+  maxConsecutiveLosses:
+    number;
+
   requireFlatAccount:
+    boolean;
+
+  requireStopLoss:
+    boolean;
+
+  requireSelfTradePrevention:
     boolean;
 };
 
@@ -69,6 +104,31 @@ export type TradingRiskInput = {
 
   marketDataAgeMs:
     number;
+
+  leverage?:
+    OptionalNumericInput;
+
+  stopLoss?: {
+    present: boolean;
+
+    price?:
+      OptionalNumericInput;
+  } | null;
+
+  liquidationPrice?:
+    OptionalNumericInput;
+
+  selfTradePrevention?:
+    boolean;
+
+  performance?: {
+    dailyRealizedPnl?:
+      OptionalNumericInput;
+
+    consecutiveLosses?:
+      number |
+      null;
+  } | null;
 
   account: {
     availableBalance:
@@ -119,6 +179,24 @@ export type TradingRiskDecision = {
     marginUsed:
       string;
 
+    leverage:
+      string |
+      null;
+
+    proposedOrderMargin:
+      string |
+      null;
+
+    maxOrderMargin:
+      string;
+
+    projectedMarginUsed:
+      string |
+      null;
+
+    maxTotalMargin:
+      string;
+
     openOrderCount:
       number;
 
@@ -130,6 +208,36 @@ export type TradingRiskDecision = {
 
     distanceBps:
       string;
+
+    stopLossPresent:
+      boolean;
+
+    stopLossPrice:
+      string |
+      null;
+
+    liquidationPrice:
+      string |
+      null;
+
+    liquidationDistancePct:
+      string |
+      null;
+
+    selfTradePrevention:
+      boolean;
+
+    dailyRealizedPnl:
+      string |
+      null;
+
+    dailyLossPct:
+      string |
+      null;
+
+    consecutiveLosses:
+      number |
+      null;
   };
 };
 
@@ -147,6 +255,11 @@ export const DEFAULT_TESTNET_RISK_LIMITS:
       "ALO",
     ],
 
+    allowedLeverage: [
+      2,
+      3,
+    ],
+
     minAvailableBalance:
       "100",
 
@@ -159,6 +272,9 @@ export const DEFAULT_TESTNET_RISK_LIMITS:
     maxOpenOrders:
       1,
 
+    maxPositionCount:
+      2,
+
     maxMarketDataAgeMs:
       15_000,
 
@@ -168,14 +284,66 @@ export const DEFAULT_TESTNET_RISK_LIMITS:
     maxDistanceBps:
       "200",
 
+    maxOrderMarginPct:
+      "2",
+
+    maxTotalMarginPct:
+      "10",
+
+    minLongLiquidationDistancePct:
+      "30",
+
+    minShortLiquidationDistancePct:
+      "50",
+
+    maxDailyLossPct:
+      "2",
+
+    maxConsecutiveLosses:
+      3,
+
     requireFlatAccount:
+      false,
+
+    requireStopLoss:
+      true,
+
+    requireSelfTradePrevention:
       true,
   };
 
 function decimal(
   value: NumericInput
 ): Decimal {
-  return new Decimal(value);
+  return new Decimal(
+    value
+  );
+}
+
+function optionalDecimal(
+  value: OptionalNumericInput
+): Decimal | null {
+  if (
+    value ===
+      null ||
+    value ===
+      undefined
+  ) {
+    return null;
+  }
+
+  try {
+    const result =
+      new Decimal(
+        value
+      );
+
+    return result.isFinite()
+      ? result
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 function addViolation(
@@ -183,9 +351,35 @@ function addViolation(
   condition: boolean,
   code: string
 ): void {
-  if (condition) {
-    violations.push(code);
+  if (
+    condition
+  ) {
+    violations.push(
+      code
+    );
   }
+}
+
+function isAllowedLeverage(
+  leverage: Decimal | null,
+  allowedLeverage:
+    readonly number[]
+): boolean {
+  if (
+    leverage ===
+      null ||
+    !leverage.isInteger() ||
+    leverage.lte(0)
+  ) {
+    return false;
+  }
+
+  return allowedLeverage.some(
+    (allowed) =>
+      leverage.eq(
+        allowed
+      )
+  );
 }
 
 export function evaluateTradingRisk(
@@ -198,10 +392,14 @@ export function evaluateTradingRisk(
     string[] = [];
 
   const price =
-    decimal(input.price);
+    decimal(
+      input.price
+    );
 
   const size =
-    decimal(input.size);
+    decimal(
+      input.size
+    );
 
   const orderNotional =
     decimal(
@@ -209,7 +407,9 @@ export function evaluateTradingRisk(
     );
 
   const calculatedNotional =
-    price.mul(size);
+    price.mul(
+      size
+    );
 
   const availableBalance =
     decimal(
@@ -240,6 +440,39 @@ export function evaluateTradingRisk(
       input.distanceBps
     );
 
+  const leverage =
+    optionalDecimal(
+      input.leverage
+    );
+
+  const stopLossPresent =
+    input.stopLoss
+      ?.present ===
+    true;
+
+  const stopLossPrice =
+    optionalDecimal(
+      input.stopLoss
+        ?.price
+    );
+
+  const liquidationPrice =
+    optionalDecimal(
+      input
+        .liquidationPrice
+    );
+
+  const dailyRealizedPnl =
+    optionalDecimal(
+      input.performance
+        ?.dailyRealizedPnl
+    );
+
+  const consecutiveLosses =
+    input.performance
+      ?.consecutiveLosses ??
+    null;
+
   const minAvailableBalance =
     decimal(
       limits
@@ -269,6 +502,124 @@ export function evaluateTradingRisk(
       limits
         .maxDistanceBps
     );
+
+  const maxOrderMarginPct =
+    decimal(
+      limits
+        .maxOrderMarginPct
+    );
+
+  const maxTotalMarginPct =
+    decimal(
+      limits
+        .maxTotalMarginPct
+    );
+
+  const maxOrderMargin =
+    availableBalance
+      .mul(
+        maxOrderMarginPct
+      )
+      .div(
+        100
+      );
+
+  const maxTotalMargin =
+    availableBalance
+      .mul(
+        maxTotalMarginPct
+      )
+      .div(
+        100
+      );
+
+  const leverageAllowed =
+    isAllowedLeverage(
+      leverage,
+      limits
+        .allowedLeverage
+    );
+
+  const proposedOrderMargin =
+    leverageAllowed &&
+    leverage !==
+      null
+      ? orderNotional
+          .abs()
+          .div(
+            leverage
+          )
+      : null;
+
+  const projectedMarginUsed =
+    proposedOrderMargin ===
+      null
+      ? null
+      : marginUsed.plus(
+          proposedOrderMargin
+        );
+
+  let liquidationDistancePct:
+    Decimal | null =
+      null;
+
+  if (
+    liquidationPrice !==
+      null &&
+    price.isFinite() &&
+    price.gt(0)
+  ) {
+    liquidationDistancePct =
+      input.side ===
+      "BUY"
+        ? price
+            .minus(
+              liquidationPrice
+            )
+            .div(
+              price
+            )
+            .mul(
+              100
+            )
+        : liquidationPrice
+            .minus(
+              price
+            )
+            .div(
+              price
+            )
+            .mul(
+              100
+            );
+  }
+
+  let dailyLossPct:
+    Decimal | null =
+      null;
+
+  if (
+    dailyRealizedPnl !==
+      null &&
+    availableBalance
+      .isFinite() &&
+    availableBalance.gt(
+      0
+    )
+  ) {
+    dailyLossPct =
+      Decimal.min(
+        dailyRealizedPnl,
+        0
+      )
+        .abs()
+        .div(
+          availableBalance
+        )
+        .mul(
+          100
+        );
+  }
 
   addViolation(
     violations,
@@ -303,14 +654,18 @@ export function evaluateTradingRisk(
   addViolation(
     violations,
     !price.isFinite() ||
-    price.lte(0),
+    price.lte(
+      0
+    ),
     "invalid-price"
   );
 
   addViolation(
     violations,
     !size.isFinite() ||
-    size.lte(0),
+    size.lte(
+      0
+    ),
     "invalid-size"
   );
 
@@ -318,7 +673,9 @@ export function evaluateTradingRisk(
     violations,
     !orderNotional
       .isFinite() ||
-    orderNotional.lte(0),
+    orderNotional.lte(
+      0
+    ),
     "invalid-order-notional"
   );
 
@@ -354,6 +711,8 @@ export function evaluateTradingRisk(
 
   addViolation(
     violations,
+    !availableBalance
+      .isFinite() ||
     availableBalance.lt(
       minAvailableBalance
     ),
@@ -367,12 +726,14 @@ export function evaluateTradingRisk(
         .openOrderCount
     ) ||
     input.account
-      .openOrderCount < 0,
+      .openOrderCount <
+      0,
     "invalid-open-order-count"
   );
 
   addViolation(
     violations,
+    !input.reduceOnly &&
     input.account
       .openOrderCount >=
       limits.maxOpenOrders,
@@ -386,8 +747,18 @@ export function evaluateTradingRisk(
         .positionCount
     ) ||
     input.account
-      .positionCount < 0,
+      .positionCount <
+      0,
     "invalid-position-count"
+  );
+
+  addViolation(
+    violations,
+    !input.reduceOnly &&
+    input.account
+      .positionCount >=
+      limits.maxPositionCount,
+    "max-position-count-reached"
   );
 
   addViolation(
@@ -396,7 +767,8 @@ export function evaluateTradingRisk(
       .requireFlatAccount &&
     !input.reduceOnly &&
     input.account
-      .positionCount !== 0,
+      .positionCount !==
+      0,
     "account-not-flat"
   );
 
@@ -404,7 +776,8 @@ export function evaluateTradingRisk(
     violations,
     input.reduceOnly &&
     input.account
-      .positionCount === 0,
+      .positionCount ===
+      0,
     "reduce-only-without-position"
   );
 
@@ -420,7 +793,8 @@ export function evaluateTradingRisk(
     !Number.isInteger(
       input.marketDataAgeMs
     ) ||
-    input.marketDataAgeMs < 0,
+    input.marketDataAgeMs <
+      0,
     "invalid-market-data-age"
   );
 
@@ -452,8 +826,212 @@ export function evaluateTradingRisk(
 
   addViolation(
     violations,
-    marginUsed.lt(0),
+    !marginUsed
+      .isFinite() ||
+    marginUsed.lt(
+      0
+    ),
     "invalid-margin-used"
+  );
+
+  addViolation(
+    violations,
+    leverage ===
+      null,
+    "leverage-unavailable"
+  );
+
+  addViolation(
+    violations,
+    leverage !==
+      null &&
+    !leverageAllowed,
+    "leverage-not-allowed"
+  );
+
+  addViolation(
+    violations,
+    proposedOrderMargin !==
+      null &&
+    proposedOrderMargin.gt(
+      maxOrderMargin
+    ),
+    "max-order-margin-percent-exceeded"
+  );
+
+  addViolation(
+    violations,
+    projectedMarginUsed !==
+      null &&
+    projectedMarginUsed.gt(
+      maxTotalMargin
+    ),
+    "max-total-margin-percent-exceeded"
+  );
+
+  addViolation(
+    violations,
+    limits
+      .requireStopLoss &&
+    !stopLossPresent,
+    "stop-loss-required"
+  );
+
+  addViolation(
+    violations,
+    stopLossPresent &&
+    stopLossPrice ===
+      null,
+    "stop-loss-price-unavailable"
+  );
+
+  addViolation(
+    violations,
+    stopLossPrice !==
+      null &&
+    (
+      !stopLossPrice
+        .isFinite() ||
+      stopLossPrice.lte(
+        0
+      ) ||
+      (
+        input.side ===
+          "BUY" &&
+        stopLossPrice.gte(
+          price
+        )
+      ) ||
+      (
+        input.side ===
+          "SELL" &&
+        stopLossPrice.lte(
+          price
+        )
+      )
+    ),
+    "invalid-stop-loss-price"
+  );
+
+  addViolation(
+    violations,
+    liquidationPrice ===
+      null,
+    "liquidation-price-unavailable"
+  );
+
+  addViolation(
+    violations,
+    liquidationPrice !==
+      null &&
+    (
+      !liquidationPrice
+        .isFinite() ||
+      liquidationPrice.lte(
+        0
+      ) ||
+      liquidationDistancePct ===
+        null ||
+      liquidationDistancePct.lte(
+        0
+      )
+    ),
+    "invalid-liquidation-price"
+  );
+
+  if (
+    liquidationDistancePct !==
+      null &&
+    liquidationDistancePct.gt(
+      0
+    )
+  ) {
+    const minimumDistance =
+      input.side ===
+      "BUY"
+        ? decimal(
+            limits
+              .minLongLiquidationDistancePct
+          )
+        : decimal(
+            limits
+              .minShortLiquidationDistancePct
+          );
+
+    addViolation(
+      violations,
+      liquidationDistancePct.lt(
+        minimumDistance
+      ),
+      input.side ===
+        "BUY"
+        ? "long-liquidation-distance-too-low"
+        : "short-liquidation-distance-too-low"
+    );
+  }
+
+  addViolation(
+    violations,
+    limits
+      .requireSelfTradePrevention &&
+    input
+      .selfTradePrevention !==
+      true,
+    "self-trade-prevention-required"
+  );
+
+  addViolation(
+    violations,
+    dailyRealizedPnl ===
+      null,
+    "daily-pnl-unavailable"
+  );
+
+  addViolation(
+    violations,
+    dailyLossPct !==
+      null &&
+    dailyLossPct.gt(
+      decimal(
+        limits
+          .maxDailyLossPct
+      )
+    ),
+    "daily-loss-limit-exceeded"
+  );
+
+  addViolation(
+    violations,
+    consecutiveLosses ===
+      null,
+    "consecutive-loss-count-unavailable"
+  );
+
+  addViolation(
+    violations,
+    consecutiveLosses !==
+      null &&
+    (
+      !Number.isInteger(
+        consecutiveLosses
+      ) ||
+      consecutiveLosses <
+        0
+    ),
+    "invalid-consecutive-loss-count"
+  );
+
+  addViolation(
+    violations,
+    consecutiveLosses !==
+      null &&
+    Number.isInteger(
+      consecutiveLosses
+    ) &&
+    consecutiveLosses >=
+      limits
+        .maxConsecutiveLosses,
+    "consecutive-loss-limit-reached"
   );
 
   return {
@@ -490,6 +1068,29 @@ export function evaluateTradingRisk(
         marginUsed
           .toString(),
 
+      leverage:
+        leverage
+          ?.toString() ??
+        null,
+
+      proposedOrderMargin:
+        proposedOrderMargin
+          ?.toString() ??
+        null,
+
+      maxOrderMargin:
+        maxOrderMargin
+          .toString(),
+
+      projectedMarginUsed:
+        projectedMarginUsed
+          ?.toString() ??
+        null,
+
+      maxTotalMargin:
+        maxTotalMargin
+          .toString(),
+
       openOrderCount:
         input.account
           .openOrderCount,
@@ -505,6 +1106,42 @@ export function evaluateTradingRisk(
       distanceBps:
         distanceBps
           .toString(),
+
+      stopLossPresent,
+
+      stopLossPrice:
+        stopLossPrice
+          ?.toString() ??
+        null,
+
+      liquidationPrice:
+        liquidationPrice
+          ?.toString() ??
+        null,
+
+      liquidationDistancePct:
+        liquidationDistancePct
+          ?.toString() ??
+        null,
+
+      selfTradePrevention:
+        input
+          .selfTradePrevention ===
+        true,
+
+      dailyRealizedPnl:
+        dailyRealizedPnl
+          ?.toString() ??
+        null,
+
+      dailyLossPct:
+        dailyLossPct
+          ?.toString() ??
+        null,
+
+      consecutiveLosses:
+        consecutiveLosses ??
+        null,
     },
   };
 }
@@ -521,7 +1158,9 @@ export function assertTradingRiskAllowed(
       limits
     );
 
-  if (!decision.allowed) {
+  if (
+    !decision.allowed
+  ) {
     throw new Error(
       [
         "Trading risk check rejected the order.",
@@ -530,7 +1169,9 @@ export function assertTradingRiskAllowed(
             .violations
             .join(", ")
         }.`,
-      ].join(" ")
+      ].join(
+        " "
+      )
     );
   }
 

@@ -142,3 +142,22 @@ The server binds only to `127.0.0.1`. It reads the saved public account identity
 - No order, cancellation, leverage or execution action.
 
 `BULK_KILL_SWITCH` must remain active. Live polling stops producing fresh data if the kill switch is removed. The central execution risk engine remains locked.
+
+## Conservative risk engine V2
+
+The central order risk decision now fails closed unless every required risk signal is present and valid.
+
+Risk Engine V2 enforces:
+
+- Leverage allowlist: 2x or 3x only.
+- Maximum proposed order margin: 2% of available balance.
+- Maximum projected total margin: 10% of available balance.
+- Maximum open positions before new exposure: 2.
+- Required directionally valid stop-loss evidence.
+- Required self-trade-prevention evidence.
+- Minimum long liquidation distance: 30%.
+- Minimum short liquidation distance: 50%.
+- Maximum daily realized loss: 2% of available balance.
+- Lock after 3 consecutive losses.
+
+The existing testnet lifecycle does not yet produce stop-loss, liquidation-distance, self-trade-prevention or performance evidence. It therefore remains blocked at the central risk decision before any order submission. The current Bulk BTC leverage setting is also rejected while it remains outside the 2x/3x allowlist.
