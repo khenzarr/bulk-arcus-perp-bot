@@ -40,7 +40,10 @@ const previewSchema =
       z.literal("BTC-USD"),
 
     side:
-      z.literal("BUY"),
+      z.enum([
+        "BUY",
+        "SELL",
+      ]),
 
     timeInForce:
       z.literal("ALO"),
@@ -81,7 +84,10 @@ const lifecycleSchema =
       z.literal("BTC-USD"),
 
     side:
-      z.literal("BUY"),
+      z.enum([
+        "BUY",
+        "SELL",
+      ]),
 
     timeInForce:
       z.literal("ALO"),
@@ -359,6 +365,12 @@ async function main(): Promise<void> {
     lifecycle.orderId,
     preview.orderId,
     "Lifecycle order ID does not match the generated intent."
+  );
+
+  assert.equal(
+    lifecycle.side,
+    preview.side,
+    "Lifecycle side does not match the generated preview side."
   );
 
   console.log("");
