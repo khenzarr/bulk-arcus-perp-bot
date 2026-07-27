@@ -1,0 +1,72 @@
+name: Quality Gate
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Node 24 quality gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    env:
+      CI: "true"
+      BOT_MODE: "read-only"
+      ENABLE_TRADING: "false"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Use Node.js 24.18.0
+        uses: actions/setup-node@v6.4.0
+        with:
+          node-version: "24.18.0"
+          package-manager-cache: false
+
+      - name: Reject tracked sensitive runtime files
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          failed=0
+
+          while IFS= read -r path; do
+            case "$path" in
+              .env.example|*/.env.example|.env.sample|*/.env.sample|.env.template|*/.env.template)
+                ;;
+              .env|*/.env|.env.*|*/.env.*|.state/*|*/.state/*|.secrets/*|*/.secrets/*|*.dpapi)
+                printf 'Tracked sensitive runtime file: %s\n' "$path" >&2
+                failed=1
+                ;;
+            esac
+          done < <(git ls-files)
+
+          if [ "$failed" -ne 0 ]; then
+            exit 1
+          fi
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Typecheck, test and build
+        run: npm run check
+
+      - name: Require a clean tracked tree
+        shell: bash
+        run: git diff --exit-code
