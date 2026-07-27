@@ -12,6 +12,10 @@ import {
   z,
 } from "zod";
 
+import type {
+  BulkLiveDashboardState,
+} from "./bulk-live-dashboard.js";
+
 const numericTextSchema =
   z.union([
     z.string(),
@@ -149,9 +153,6 @@ const preflightSchema =
 
 const soakSchema =
   z.object({
-    startedAt:
-      z.string().optional(),
-
     completedAt:
       z.string().optional(),
 
@@ -193,7 +194,8 @@ export type DashboardSnapshotInput = {
   stateDirectory?: string | undefined;
   botMode: string;
   tradingEnabled: boolean;
-  now?: Date;
+  now?: Date | undefined;
+  live?: BulkLiveDashboardState | null | undefined;
 };
 
 export type DashboardSnapshot = {
@@ -209,17 +211,57 @@ export type DashboardSnapshot = {
     executionAllowed: false;
   };
 
+  live: {
+    status:
+      | "disabled"
+      | "starting"
+      | "ok"
+      | "stale"
+      | "error";
+
+    pollIntervalMs: number | null;
+    lastAttemptAt: string | null;
+    lastSuccessAt: string | null;
+    dataAgeMs: number | null;
+    requestDurationMs: number | null;
+    error: string | null;
+    readOnlyNetworkRequests: boolean | null;
+    signedRequest: boolean | null;
+    privateKeyLoaded: boolean | null;
+    signatureCreated: boolean | null;
+    tradingAction: boolean | null;
+    networkSubmission: boolean | null;
+  };
+
   account: {
+    source:
+      | "live"
+      | "evidence";
+
     masterAccount: string | null;
     signerAgent: string | null;
     totalBalance: string | null;
     availableBalance: string | null;
     marginUsed: string | null;
+    notional: string | null;
     positions: number | null;
     openOrders: number | null;
     agentAuthorized: boolean | null;
+    authorizedAgentCount: number | null;
     currentLeverage: string | null;
     evidenceUpdatedAt: string | null;
+  };
+
+  liveMarket: {
+    symbol: string | null;
+    status: string | null;
+    bestBid: string | null;
+    bestAsk: string | null;
+    midPrice: string | null;
+    spread: string | null;
+    spreadBps: string | null;
+    snapshotAgeMs: number | null;
+    maxLeverage: number | null;
   };
 
   market: {
@@ -235,6 +277,9 @@ export type DashboardSnapshot = {
     distanceBps: string | null;
     candidateCreatedAt: string | null;
   };
+
+  positions: unknown[];
+  openOrders: unknown[];
 
   shadow: {
     readyForTestnetSubmit: boolean | null;
@@ -429,6 +474,15 @@ export function buildDashboardSnapshot(
       soakSchema
     );
 
+  const liveState =
+    input.live ??
+    null;
+
+  const liveData =
+    liveState
+      ?.data ??
+    null;
+
   const killSwitchActive =
     existsSync(
       killSwitchPath
@@ -443,15 +497,24 @@ export function buildDashboardSnapshot(
         true ||
     soak.data
       ?.networkSubmission ===
-        true;
+        true ||
+    Boolean(
+      liveData
+        ?.safety
+        .networkSubmission
+    );
 
   const currentLeverage =
+    liveData
+      ?.account
+      .currentLeverage ??
     preflight.data
       ?.btcLeverage;
 
   const parsedLeverage =
     parseLeverage(
-      currentLeverage
+      currentLeverage ??
+      undefined
     );
 
   const leverageAllowed =
@@ -495,8 +558,20 @@ export function buildDashboardSnapshot(
   }
 
   if (
+    liveState !== null &&
+    liveState.status !==
+      "ok"
+  ) {
+    violations.push(
+      `live-account-data-${liveState.status}`
+    );
+  }
+
+  if (
     currentLeverage ===
-    undefined
+      undefined ||
+    currentLeverage ===
+      null
   ) {
     violations.push(
       "current-leverage-unavailable"
@@ -526,6 +601,14 @@ export function buildDashboardSnapshot(
       soak.error === null
         ? null
         : `soak: ${soak.error}`,
+
+      liveState
+        ?.error ===
+        null ||
+      liveState ===
+        null
+        ? null
+        : `live: ${liveState.error}`,
     ].filter(
       (
         value
@@ -533,12 +616,36 @@ export function buildDashboardSnapshot(
         value !== null
     );
 
+  const now =
+    input.now ??
+    new Date();
+
+  const lastSuccessMs =
+    liveState
+      ?.lastSuccessAt ===
+        null ||
+    liveState ===
+      null
+      ? null
+      : Date.parse(
+          liveState.lastSuccessAt
+        );
+
+  const dataAgeMs =
+    lastSuccessMs === null ||
+    !Number.isFinite(
+      lastSuccessMs
+    )
+      ? null
+      : Math.max(
+          0,
+          now.getTime() -
+          lastSuccessMs
+        );
+
   return {
     generatedAt:
-      (
-        input.now ??
-        new Date()
-      ).toISOString(),
+      now.toISOString(),
 
     safety: {
       localhostOnly:
@@ -561,9 +668,88 @@ export function buildDashboardSnapshot(
         false,
     },
 
+    live: {
+      status:
+        liveState
+          ?.status ??
+        "disabled",
+
+      pollIntervalMs:
+        liveState
+          ?.pollIntervalMs ??
+        null,
+
+      lastAttemptAt:
+        liveState
+          ?.lastAttemptAt ??
+        null,
+
+      lastSuccessAt:
+        liveState
+          ?.lastSuccessAt ??
+        null,
+
+      dataAgeMs,
+
+      requestDurationMs:
+        liveData
+          ?.requestDurationMs ??
+        null,
+
+      error:
+        liveState
+          ?.error ??
+        null,
+
+      readOnlyNetworkRequests:
+        liveData
+          ?.safety
+          .readOnlyNetworkRequests ??
+        null,
+
+      signedRequest:
+        liveData
+          ?.safety
+          .signedRequest ??
+        null,
+
+      privateKeyLoaded:
+        liveData
+          ?.safety
+          .privateKeyLoaded ??
+        null,
+
+      signatureCreated:
+        liveData
+          ?.safety
+          .signatureCreated ??
+        null,
+
+      tradingAction:
+        liveData
+          ?.safety
+          .tradingAction ??
+        null,
+
+      networkSubmission:
+        liveData
+          ?.safety
+          .networkSubmission ??
+        null,
+    },
+
     account: {
+      source:
+        liveData ===
+        null
+          ? "evidence"
+          : "live",
+
       masterAccount:
         maskIdentifier(
+          liveData
+            ?.account
+            .accountPubkey ??
           preflight.data
             ?.accountPubkey ??
           preview.data
@@ -572,6 +758,9 @@ export function buildDashboardSnapshot(
 
       signerAgent:
         maskIdentifier(
+          liveData
+            ?.account
+            .agentPubkey ??
           preflight.data
             ?.agentPubkey ??
           preview.data
@@ -579,26 +768,47 @@ export function buildDashboardSnapshot(
         ),
 
       totalBalance:
+        liveData
+          ?.account
+          .totalBalance ??
         preflight.data
           ?.totalBalance ??
         null,
 
       availableBalance:
+        liveData
+          ?.account
+          .availableBalance ??
         preflight.data
           ?.availableBalance ??
         null,
 
       marginUsed:
+        liveData
+          ?.account
+          .marginUsed ??
         preflight.data
           ?.marginUsed ??
         null,
 
+      notional:
+        liveData
+          ?.account
+          .notional ??
+        null,
+
       positions:
+        liveData
+          ?.account
+          .positionCount ??
         preflight.data
           ?.positionCount ??
         null,
 
       openOrders:
+        liveData
+          ?.account
+          .openOrdersQueryCount ??
         preflight.data
           ?.openOrdersQueryCount ??
         preflight.data
@@ -606,8 +816,17 @@ export function buildDashboardSnapshot(
         null,
 
       agentAuthorized:
+        liveData
+          ?.account
+          .agentAuthorized ??
         preflight.data
           ?.agentAuthorized ??
+        null,
+
+      authorizedAgentCount:
+        liveData
+          ?.account
+          .authorizedAgentCount ??
         null,
 
       currentLeverage:
@@ -615,7 +834,65 @@ export function buildDashboardSnapshot(
         null,
 
       evidenceUpdatedAt:
+        liveData
+          ?.fetchedAt ??
         preflight.updatedAt,
+    },
+
+    liveMarket: {
+      symbol:
+        liveData
+          ?.market
+          .symbol ??
+        null,
+
+      status:
+        liveData
+          ?.market
+          .status ??
+        null,
+
+      bestBid:
+        liveData
+          ?.market
+          .bestBid ??
+        null,
+
+      bestAsk:
+        liveData
+          ?.market
+          .bestAsk ??
+        null,
+
+      midPrice:
+        liveData
+          ?.market
+          .midPrice ??
+        null,
+
+      spread:
+        liveData
+          ?.market
+          .spread ??
+        null,
+
+      spreadBps:
+        liveData
+          ?.market
+          .spreadBps ??
+        null,
+
+      snapshotAgeMs:
+        liveData
+          ?.market
+          .snapshotAgeMs ??
+        null,
+
+      maxLeverage:
+        liveData
+          ?.market
+          .maxLeverage ??
+        null,
     },
 
     market: {
@@ -686,6 +963,16 @@ export function buildDashboardSnapshot(
           ?.createdAt ??
         null,
     },
+
+    positions:
+      liveData
+        ?.positions ??
+      [],
+
+    openOrders:
+      liveData
+        ?.openOrders ??
+      [],
 
     shadow: {
       readyForTestnetSubmit:

@@ -1,7 +1,12 @@
 import {
   createServer,
   type Server,
+  type ServerResponse,
 } from "node:http";
+
+import type {
+  BulkLiveDashboardState,
+} from "./bulk-live-dashboard.js";
 
 import {
   buildDashboardSnapshot,
@@ -19,6 +24,12 @@ export type DashboardRuntimeSafety = {
 export type DashboardServerOptions =
   DashboardRuntimeSafety & {
     stateDirectory?: string | undefined;
+
+    getLiveState?:
+      (
+        () =>
+          BulkLiveDashboardState
+      ) | undefined;
   };
 
 export type DashboardRoute =
@@ -99,7 +110,7 @@ export function resolveDashboardRoute(
 }
 
 function writeResponse(
-  response: import("node:http").ServerResponse,
+  response: ServerResponse,
   statusCode: number,
   contentType: string,
   body: string
@@ -216,6 +227,12 @@ export function createDashboardServer(
         route ===
         "health"
       ) {
+        const liveState =
+          options
+            .getLiveState
+            ?.() ??
+          null;
+
         writeResponse(
           response,
           200,
@@ -232,6 +249,11 @@ export function createDashboardServer(
 
             executionAllowed:
               false,
+
+            livePollingStatus:
+              liveState
+                ?.status ??
+              "disabled",
           })
         );
 
@@ -250,6 +272,12 @@ export function createDashboardServer(
           tradingEnabled:
             options
               .tradingEnabled,
+
+          live:
+            options
+              .getLiveState
+              ?.() ??
+            null,
         });
 
       writeResponse(

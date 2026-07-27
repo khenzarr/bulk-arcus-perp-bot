@@ -1,19 +1,55 @@
 import {
+  existsSync,
+} from "node:fs";
+
+import {
   resolve,
 } from "node:path";
+
+import {
+  z,
+} from "zod";
 
 import {
   loadEnvironment,
 } from "../config/env.js";
 
 import {
+  BulkLiveDashboardPoller,
+} from "./bulk-live-dashboard.js";
+
+import {
   assertDashboardRuntimeSafety,
   createDashboardServer,
 } from "./dashboard-server.js";
 
+const dashboardSettingsSchema =
+  z.object({
+    BULK_DASHBOARD_PORT:
+      z.coerce
+        .number()
+        .int()
+        .min(1024)
+        .max(65535)
+        .default(4310),
+
+    BULK_DASHBOARD_POLL_INTERVAL_MS:
+      z.coerce
+        .number()
+        .int()
+        .min(2000)
+        .max(60000)
+        .default(5000),
+  });
+
 async function main(): Promise<void> {
   const environment =
     loadEnvironment();
+
+  const settings =
+    dashboardSettingsSchema.parse(
+      process.env
+    );
 
   assertDashboardRuntimeSafety({
     botMode:
@@ -23,35 +59,67 @@ async function main(): Promise<void> {
       environment.ENABLE_TRADING,
   });
 
-  const portText =
-    process.env
-      .BULK_DASHBOARD_PORT ??
-    "4310";
-
-  const port =
-    Number(portText);
-
   if (
-    !Number.isInteger(
-      port
-    ) ||
-    port < 1024 ||
-    port > 65535
+    environment.EXCHANGE !==
+    "bulk"
   ) {
     throw new Error(
-      "BULK_DASHBOARD_PORT must be an integer between 1024 and 65535."
+      "Dashboard V1.1 supports the Bulk adapter only."
+    );
+  }
+
+  const stateDirectory =
+    resolve(
+      ".state"
+    );
+
+  const killSwitchPath =
+    resolve(
+      stateDirectory,
+      "BULK_KILL_SWITCH"
+    );
+
+  if (
+    !existsSync(
+      killSwitchPath
+    )
+  ) {
+    throw new Error(
+      "Dashboard V1.1 requires BULK_KILL_SWITCH to remain active."
     );
   }
 
   const host =
     "127.0.0.1";
 
+  const poller =
+    new BulkLiveDashboardPoller({
+      baseUrl:
+        environment
+          .BULK_HTTP_BASE_URL,
+
+      timeoutMs:
+        environment
+          .HTTP_TIMEOUT_MS,
+
+      symbol:
+        environment
+          .BULK_MARKET,
+
+      l2Levels:
+        environment
+          .BULK_L2_LEVELS,
+
+      stateDirectory,
+
+      pollIntervalMs:
+        settings
+          .BULK_DASHBOARD_POLL_INTERVAL_MS,
+    });
+
   const server =
     createDashboardServer({
-      stateDirectory:
-        resolve(
-          ".state"
-        ),
+      stateDirectory,
 
       botMode:
         environment.BOT_MODE,
@@ -59,6 +127,10 @@ async function main(): Promise<void> {
       tradingEnabled:
         environment
           .ENABLE_TRADING,
+
+      getLiveState:
+        () =>
+          poller.getState(),
     });
 
   server.on(
@@ -66,6 +138,8 @@ async function main(): Promise<void> {
     (
       error
     ) => {
+      poller.stop();
+
       console.error(
         `[DASHBOARD SERVER ERROR] ${error.message}`
       );
@@ -75,17 +149,21 @@ async function main(): Promise<void> {
     }
   );
 
+  poller.start();
+
   server.listen(
-    port,
+    settings
+      .BULK_DASHBOARD_PORT,
     host,
     () => {
       console.log(
         [
-          "BulkTrade local dashboard started.",
-          `URL: http://${host}:${port}`,
-          "Mode: read-only evidence viewer",
+          "BulkTrade local dashboard V1.1 started.",
+          `URL: http://${host}:${settings.BULK_DASHBOARD_PORT}`,
+          `Live read-only poll interval: ${settings.BULK_DASHBOARD_POLL_INTERVAL_MS} ms`,
+          "Account query: unsigned read-only fullAccount/openOrders",
           "Execution controls: none",
-          "Network order submission: unavailable",
+          "Signing and order submission: unavailable",
         ].join(
           "\n"
         )
@@ -98,6 +176,8 @@ async function main(): Promise<void> {
       console.log(
         "\nStopping local dashboard..."
       );
+
+      poller.stop();
 
       server.close(
         () => {

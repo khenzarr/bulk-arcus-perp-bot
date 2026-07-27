@@ -119,3 +119,26 @@ The conservative risk profile is observation-only in Dashboard V1:
 - Long minimum liquidation distance: 30%.
 - Short minimum liquidation distance: 50%.
 - Execution remains blocked until those rules are enforced by the central risk engine.
+
+## Live read-only dashboard polling
+
+Dashboard V1.1 polls current Bulk testnet account and order-book data using unsigned read-only queries.
+
+```powershell
+$env:BOT_MODE = "read-only"
+$env:ENABLE_TRADING = "false"
+$env:BULK_DASHBOARD_PORT = "4310"
+$env:BULK_DASHBOARD_POLL_INTERVAL_MS = "5000"
+
+npm.cmd run dashboard:local
+```
+
+The server binds only to `127.0.0.1`. It reads the saved public account identity and performs:
+
+- Unsigned `fullAccount` and `openOrders` account queries.
+- Public exchange-info and L2 order-book queries.
+- No private-key loading.
+- No signature creation.
+- No order, cancellation, leverage or execution action.
+
+`BULK_KILL_SWITCH` must remain active. Live polling stops producing fresh data if the kill switch is removed. The central execution risk engine remains locked.

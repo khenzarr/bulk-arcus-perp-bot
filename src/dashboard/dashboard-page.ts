@@ -7,7 +7,7 @@ export function renderDashboardPage(): string {
     name="viewport"
     content="width=device-width, initial-scale=1"
   >
-  <title>BulkTrade Local Dashboard</title>
+  <title>BulkTrade Live Read-Only Dashboard</title>
   <style>
     :root {
       color-scheme: dark;
@@ -60,7 +60,8 @@ export function renderDashboardPage(): string {
 
     h1,
     h2,
-    p {
+    p,
+    pre {
       margin-top: 0;
     }
 
@@ -80,7 +81,7 @@ export function renderDashboardPage(): string {
 
     .subtitle {
       color: #92a9b7;
-      max-width: 760px;
+      max-width: 820px;
       line-height: 1.6;
     }
 
@@ -114,6 +115,10 @@ export function renderDashboardPage(): string {
 
     .wide {
       grid-column: span 8;
+    }
+
+    .half {
+      grid-column: span 6;
     }
 
     .full {
@@ -187,6 +192,22 @@ export function renderDashboardPage(): string {
       font-size: 13px;
     }
 
+    .json {
+      min-height: 94px;
+      margin-bottom: 0;
+      padding: 14px;
+      border-radius: 13px;
+      overflow: auto;
+      background: rgba(0, 0, 0, 0.2);
+      color: #b7d5e5;
+      font: 12px/1.55
+        ui-monospace,
+        SFMono-Regular,
+        Consolas,
+        monospace;
+      white-space: pre-wrap;
+    }
+
     .error {
       color: #ff9ba3;
       white-space: pre-wrap;
@@ -196,7 +217,8 @@ export function renderDashboardPage(): string {
       max-width: 980px
     ) {
       .card,
-      .wide {
+      .wide,
+      .half {
         grid-column: span 6;
       }
     }
@@ -218,7 +240,8 @@ export function renderDashboardPage(): string {
       }
 
       .card,
-      .wide {
+      .wide,
+      .half {
         grid-column: 1 / -1;
       }
     }
@@ -228,11 +251,11 @@ export function renderDashboardPage(): string {
   <main>
     <header>
       <div>
-        <h1>BulkTrade Local Dashboard</h1>
+        <h1>BulkTrade Live Read-Only Dashboard</h1>
         <p class="subtitle">
-          Read-only evidence dashboard. It refreshes the local shadow,
-          preflight and soak files. It has no order, cancellation,
-          signing or wallet-secret controls.
+          Live unsigned account and order-book polling plus local
+          shadow evidence. The dashboard has no private-key,
+          signing, order, cancellation or leverage controls.
         </p>
       </div>
       <div
@@ -249,37 +272,49 @@ export function renderDashboardPage(): string {
         <div class="rows">
           <div class="row">
             <span class="label">Kill switch</span>
-            <span
-              class="badge"
-              id="killSwitch"
-            >—</span>
+            <span class="badge" id="killSwitch">—</span>
           </div>
           <div class="row">
             <span class="label">Bot mode</span>
-            <span
-              class="value"
-              id="botMode"
-            >—</span>
+            <span class="value" id="botMode">—</span>
           </div>
           <div class="row">
             <span class="label">Trading enabled</span>
-            <span
-              class="badge"
-              id="tradingEnabled"
-            >—</span>
+            <span class="badge" id="tradingEnabled">—</span>
           </div>
           <div class="row">
             <span class="label">Network submission observed</span>
-            <span
-              class="badge"
-              id="networkSubmission"
-            >—</span>
+            <span class="badge" id="networkSubmission">—</span>
           </div>
           <div class="row">
             <span class="label">Execution allowed</span>
-            <span
-              class="badge bad"
-            >FALSE</span>
+            <span class="badge bad">FALSE</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <h2>Live connection</h2>
+        <div class="rows">
+          <div class="row">
+            <span class="label">Polling status</span>
+            <span class="badge" id="liveStatus">—</span>
+          </div>
+          <div class="row">
+            <span class="label">Data age</span>
+            <span class="value" id="liveDataAge">—</span>
+          </div>
+          <div class="row">
+            <span class="label">Request duration</span>
+            <span class="value" id="liveRequestDuration">—</span>
+          </div>
+          <div class="row">
+            <span class="label">Poll interval</span>
+            <span class="value" id="livePollInterval">—</span>
+          </div>
+          <div class="row">
+            <span class="label">Unsigned / read-only</span>
+            <span class="badge" id="liveReadOnly">—</span>
           </div>
         </div>
       </article>
@@ -288,121 +323,80 @@ export function renderDashboardPage(): string {
         <h2>Account</h2>
         <div class="rows">
           <div class="row">
+            <span class="label">Data source</span>
+            <span class="badge" id="accountSource">—</span>
+          </div>
+          <div class="row">
             <span class="label">Master account</span>
-            <span
-              class="value"
-              id="masterAccount"
-            >—</span>
+            <span class="value" id="masterAccount">—</span>
           </div>
           <div class="row">
             <span class="label">Signer agent</span>
-            <span
-              class="value"
-              id="signerAgent"
-            >—</span>
+            <span class="value" id="signerAgent">—</span>
           </div>
           <div class="row">
             <span class="label">Agent authorized</span>
-            <span
-              class="badge"
-              id="agentAuthorized"
-            >—</span>
+            <span class="badge" id="agentAuthorized">—</span>
           </div>
           <div class="row">
-            <span class="label">Evidence updated</span>
-            <span
-              class="value"
-              id="evidenceUpdatedAt"
-            >—</span>
+            <span class="label">Updated</span>
+            <span class="value" id="evidenceUpdatedAt">—</span>
           </div>
         </div>
       </article>
 
       <article class="card">
-        <h2>Balance</h2>
+        <h2>Live balance</h2>
         <div class="rows">
           <div class="row">
             <span class="label">Total balance</span>
-            <span
-              class="value"
-              id="totalBalance"
-            >—</span>
+            <span class="value" id="totalBalance">—</span>
           </div>
           <div class="row">
             <span class="label">Available balance</span>
-            <span
-              class="value"
-              id="availableBalance"
-            >—</span>
+            <span class="value" id="availableBalance">—</span>
           </div>
           <div class="row">
             <span class="label">Margin used</span>
-            <span
-              class="value"
-              id="marginUsed"
-            >—</span>
+            <span class="value" id="marginUsed">—</span>
+          </div>
+          <div class="row">
+            <span class="label">Notional</span>
+            <span class="value" id="accountNotional">—</span>
           </div>
           <div class="row">
             <span class="label">Positions</span>
-            <span
-              class="value"
-              id="positions"
-            >—</span>
+            <span class="value" id="positions">—</span>
           </div>
           <div class="row">
             <span class="label">Open orders</span>
-            <span
-              class="value"
-              id="openOrders"
-            >—</span>
+            <span class="value" id="openOrders">—</span>
           </div>
         </div>
       </article>
 
-      <article class="card wide">
-        <h2>Latest shadow candidate</h2>
+      <article class="card">
+        <h2>Live market</h2>
         <div class="rows">
           <div class="row">
-            <span class="label">Market / side</span>
-            <span
-              class="value"
-              id="marketSide"
-            >—</span>
+            <span class="label">Market / status</span>
+            <span class="value" id="liveMarketSymbol">—</span>
           </div>
           <div class="row">
-            <span class="label">Price</span>
-            <span
-              class="value"
-              id="price"
-            >—</span>
+            <span class="label">Best bid / ask</span>
+            <span class="value" id="liveBestBidAsk">—</span>
           </div>
           <div class="row">
-            <span class="label">Size / notional</span>
-            <span
-              class="value"
-              id="sizeNotional"
-            >—</span>
+            <span class="label">Mid price</span>
+            <span class="value" id="liveMidPrice">—</span>
           </div>
           <div class="row">
-            <span class="label">Fresh best bid / ask</span>
-            <span
-              class="value"
-              id="bestBidAsk"
-            >—</span>
+            <span class="label">Spread</span>
+            <span class="value" id="liveSpread">—</span>
           </div>
           <div class="row">
-            <span class="label">Passive distance</span>
-            <span
-              class="value"
-              id="distance"
-            >—</span>
-          </div>
-          <div class="row">
-            <span class="label">Preflight ready</span>
-            <span
-              class="badge"
-              id="preflightReady"
-            >—</span>
+            <span class="label">Order-book age</span>
+            <span class="value" id="liveBookAge">—</span>
           </div>
         </div>
       </article>
@@ -412,10 +406,7 @@ export function renderDashboardPage(): string {
         <div class="rows">
           <div class="row">
             <span class="label">Risk status</span>
-            <span
-              class="badge bad"
-              id="riskStatus"
-            >BLOCKED</span>
+            <span class="badge bad" id="riskStatus">BLOCKED</span>
           </div>
           <div class="row">
             <span class="label">Allowed leverage</span>
@@ -423,10 +414,7 @@ export function renderDashboardPage(): string {
           </div>
           <div class="row">
             <span class="label">Current leverage</span>
-            <span
-              class="value"
-              id="currentLeverage"
-            >—</span>
+            <span class="value" id="currentLeverage">—</span>
           </div>
           <div class="row">
             <span class="label">Long min. liq distance</span>
@@ -438,9 +426,50 @@ export function renderDashboardPage(): string {
           </div>
         </div>
         <div class="notice">
-          Observation only. Leverage and liquidation-distance rules
-          are displayed but not yet enforced by the execution engine.
+          Observation only. Execution remains blocked until the
+          central risk engine enforces leverage, stop-loss and
+          liquidation-distance rules.
         </div>
+      </article>
+
+      <article class="card wide">
+        <h2>Latest shadow candidate</h2>
+        <div class="rows">
+          <div class="row">
+            <span class="label">Market / side</span>
+            <span class="value" id="marketSide">—</span>
+          </div>
+          <div class="row">
+            <span class="label">Price</span>
+            <span class="value" id="price">—</span>
+          </div>
+          <div class="row">
+            <span class="label">Size / notional</span>
+            <span class="value" id="sizeNotional">—</span>
+          </div>
+          <div class="row">
+            <span class="label">Evidence best bid / ask</span>
+            <span class="value" id="bestBidAsk">—</span>
+          </div>
+          <div class="row">
+            <span class="label">Passive distance</span>
+            <span class="value" id="distance">—</span>
+          </div>
+          <div class="row">
+            <span class="label">Preflight ready</span>
+            <span class="badge" id="preflightReady">—</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="card half">
+        <h2>Live positions</h2>
+        <pre class="json" id="positionDetails">[]</pre>
+      </article>
+
+      <article class="card half">
+        <h2>Live open orders</h2>
+        <pre class="json" id="openOrderDetails">[]</pre>
       </article>
 
       <article class="card full">
@@ -448,48 +477,30 @@ export function renderDashboardPage(): string {
         <div class="rows">
           <div class="row">
             <span class="label">Completed cycles</span>
-            <span
-              class="value"
-              id="soakCycles"
-            >—</span>
+            <span class="value" id="soakCycles">—</span>
           </div>
           <div class="row">
             <span class="label">Order POST count</span>
-            <span
-              class="value"
-              id="orderPosts"
-            >—</span>
+            <span class="value" id="orderPosts">—</span>
           </div>
           <div class="row">
             <span class="label">Cancel POST count</span>
-            <span
-              class="value"
-              id="cancelPosts"
-            >—</span>
+            <span class="value" id="cancelPosts">—</span>
           </div>
           <div class="row">
             <span class="label">Evidence unchanged</span>
-            <span
-              class="badge"
-              id="evidenceUnchanged"
-            >—</span>
+            <span class="badge" id="evidenceUnchanged">—</span>
           </div>
           <div class="row">
             <span class="label">Succeeded</span>
-            <span
-              class="badge"
-              id="soakSucceeded"
-            >—</span>
+            <span class="badge" id="soakSucceeded">—</span>
           </div>
         </div>
       </article>
 
       <article class="card full">
         <h2>Risk blocks and source errors</h2>
-        <div
-          class="error"
-          id="violations"
-        >—</div>
+        <div class="error" id="violations">—</div>
       </article>
     </section>
   </main>
@@ -506,6 +517,14 @@ export function renderDashboardPage(): string {
         value === ""
           ? "—"
           : String(value);
+
+    const milliseconds =
+      (value) =>
+        value === null ||
+        value === undefined
+          ? "—"
+          : Number(value).toLocaleString() +
+            " ms";
 
     const setText =
       (id, value) => {
@@ -542,13 +561,30 @@ export function renderDashboardPage(): string {
             ? trueLabel
             : falseLabel;
 
-        const good =
-          value === trueIsGood;
-
         element.className =
-          good
+          value === trueIsGood
             ? "badge good"
             : "badge bad";
+      };
+
+    const setStatusBadge =
+      (
+        id,
+        status
+      ) => {
+        const element =
+          byId(id);
+
+        element.textContent =
+          text(status).toUpperCase();
+
+        element.className =
+          status === "ok"
+            ? "badge good"
+            : status === "starting" ||
+              status === "disabled"
+              ? "badge warn"
+              : "badge bad";
       };
 
     async function refresh() {
@@ -606,6 +642,58 @@ export function renderDashboardPage(): string {
           false
         );
 
+        setStatusBadge(
+          "liveStatus",
+          snapshot.live.status
+        );
+
+        setText(
+          "liveDataAge",
+          milliseconds(
+            snapshot.live.dataAgeMs
+          )
+        );
+
+        setText(
+          "liveRequestDuration",
+          milliseconds(
+            snapshot.live.requestDurationMs
+          )
+        );
+
+        setText(
+          "livePollInterval",
+          milliseconds(
+            snapshot.live.pollIntervalMs
+          )
+        );
+
+        setBooleanBadge(
+          "liveReadOnly",
+          snapshot.live.readOnlyNetworkRequests === true &&
+          snapshot.live.signedRequest === false &&
+          snapshot.live.privateKeyLoaded === false &&
+          snapshot.live.signatureCreated === false &&
+          snapshot.live.tradingAction === false &&
+          snapshot.live.networkSubmission === false,
+          "TRUE",
+          "FALSE",
+          true
+        );
+
+        const sourceElement =
+          byId(
+            "accountSource"
+          );
+
+        sourceElement.textContent =
+          snapshot.account.source.toUpperCase();
+
+        sourceElement.className =
+          snapshot.account.source === "live"
+            ? "badge good"
+            : "badge warn";
+
         setText(
           "masterAccount",
           snapshot.account.masterAccount
@@ -645,6 +733,11 @@ export function renderDashboardPage(): string {
         );
 
         setText(
+          "accountNotional",
+          snapshot.account.notional
+        );
+
+        setText(
           "positions",
           snapshot.account.positions
         );
@@ -652,6 +745,49 @@ export function renderDashboardPage(): string {
         setText(
           "openOrders",
           snapshot.account.openOrders
+        );
+
+        setText(
+          "liveMarketSymbol",
+          [
+            snapshot.liveMarket.symbol,
+            snapshot.liveMarket.status,
+          ].filter(Boolean).join(" · ")
+        );
+
+        setText(
+          "liveBestBidAsk",
+          text(snapshot.liveMarket.bestBid) +
+          " / " +
+          text(snapshot.liveMarket.bestAsk)
+        );
+
+        setText(
+          "liveMidPrice",
+          snapshot.liveMarket.midPrice
+        );
+
+        setText(
+          "liveSpread",
+          text(snapshot.liveMarket.spread) +
+          " / " +
+          text(snapshot.liveMarket.spreadBps) +
+          " bps"
+        );
+
+        setText(
+          "liveBookAge",
+          milliseconds(
+            snapshot.liveMarket.snapshotAgeMs
+          )
+        );
+
+        setText(
+          "currentLeverage",
+          snapshot.risk.currentLeverage === null
+            ? null
+            : snapshot.risk.currentLeverage +
+              "x"
         );
 
         setText(
@@ -698,11 +834,21 @@ export function renderDashboardPage(): string {
         );
 
         setText(
-          "currentLeverage",
-          snapshot.risk.currentLeverage === null
-            ? null
-            : snapshot.risk.currentLeverage +
-              "x"
+          "positionDetails",
+          JSON.stringify(
+            snapshot.positions,
+            null,
+            2
+          )
+        );
+
+        setText(
+          "openOrderDetails",
+          JSON.stringify(
+            snapshot.openOrders,
+            null,
+            2
+          )
         );
 
         setText(
