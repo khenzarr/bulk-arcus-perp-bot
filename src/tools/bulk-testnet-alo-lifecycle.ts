@@ -91,7 +91,10 @@ const orderPreviewSchema =
       z.literal("BTC-USD"),
 
     side:
-      z.literal("BUY"),
+      z.enum([
+        "BUY",
+        "SELL",
+      ]),
 
     orderType:
       z.literal("LIMIT"),
@@ -164,7 +167,10 @@ const preflightSchema =
       z.literal("BTC-USD"),
 
     side:
-      z.literal("BUY"),
+      z.enum([
+        "BUY",
+        "SELL",
+      ]),
 
     timeInForce:
       z.literal("ALO"),
@@ -230,7 +236,7 @@ const canonicalOrderSchema =
       l:
         z.object({
           b:
-            z.literal(true),
+            z.boolean(),
 
           c:
             z.literal("BTC-USD"),
@@ -845,6 +851,12 @@ async function main(): Promise<void> {
     preview.orderId
   );
 
+  assert.equal(
+    preflight.side,
+    preview.side,
+    "Preflight side does not match the order preview side."
+  );
+
   const preflightAgeMs =
     Date.now() -
     Date.parse(
@@ -1189,6 +1201,10 @@ async function main(): Promise<void> {
       true
     );
 
+    const isBuy =
+      preview.side ===
+      "BUY";
+
     const orderInput:
       OrderInput = {
       type:
@@ -1197,8 +1213,7 @@ async function main(): Promise<void> {
       symbol:
         "BTC-USD",
 
-      isBuy:
-        true,
+      isBuy,
 
       price:
         Number(
@@ -1275,6 +1290,12 @@ async function main(): Promise<void> {
 
     assert.ok(
       canonicalOrder
+    );
+
+    assert.equal(
+      canonicalOrder.l.b,
+      isBuy,
+      "Canonical order side does not match the preview side."
     );
 
     assert.equal(
