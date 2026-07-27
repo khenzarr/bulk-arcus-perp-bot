@@ -43,6 +43,10 @@ const environmentSchema = z.object({
     .min(3)
     .default("BTC-USD"),
 
+  BULK_TESTNET_PREVIEW_SIDE: z
+    .enum(["BUY", "SELL"])
+    .default("BUY"),
+
   BULK_L2_LEVELS: z.coerce
     .number()
     .int()

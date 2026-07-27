@@ -198,7 +198,7 @@ const canonicalOrderActionsSchema =
       l:
         z.object({
           b:
-            z.literal(true),
+            z.boolean(),
 
           c:
             z.literal("BTC-USD"),
@@ -553,42 +553,9 @@ async function main(): Promise<void> {
       l2Book.timestamp
     );
 
-  /*
-   * Place the preview price approximately 0.5%
-   * below best bid and round down to a valid tick.
-   */
-  const price =
-    bestBid
-      .mul("0.995")
-      .div(
-        market.tickSize
-      )
-      .floor()
-      .mul(
-        market.tickSize
-      )
-      .toDecimalPlaces(
-        market.pricePrecision,
-        Decimal.ROUND_DOWN
-      );
-
-  assert.equal(
-    price.gt(0),
-    true,
-    "Calculated order price must be positive."
-  );
-
-  assert.equal(
-    price.lt(bestBid),
-    true,
-    "Preview buy price must remain below best bid."
-  );
-
-  assert.equal(
-    price.lt(bestAsk),
-    true,
-    "Preview buy price must remain below best ask."
-  );
+  const previewSide =
+    environment
+      .BULK_TESTNET_PREVIEW_SIDE;
 
   const intent =
     createOrderIntent({
@@ -596,7 +563,7 @@ async function main(): Promise<void> {
         "BTC-USD",
 
       side:
-        "BUY",
+        previewSide,
 
       targetNotional:
         Decimal.max(
@@ -640,20 +607,93 @@ async function main(): Promise<void> {
       }
     );
 
-  assert.equal(
-    preparedIntent.isBuy,
-    true,
-    "Preview intent must remain BUY."
-  );
+  const isBuy =
+    preparedIntent.isBuy;
 
   assert.equal(
-    preparedIntent
-      .price
-      .eq(price),
-
-    true,
-    "OrderIntent price diverged from the legacy preview price."
+    isBuy,
+    previewSide ===
+      "BUY",
+    "Prepared intent direction does not match the preview side."
   );
+
+  const price =
+    preparedIntent.price;
+
+  const referencePrice =
+    isBuy
+      ? bestBid
+      : bestAsk;
+
+  assert.equal(
+    price.gt(0),
+    true,
+    "Calculated order price must be positive."
+  );
+
+  const remainsPassive =
+    isBuy
+      ? price.lt(
+          bestBid
+        )
+      : price.gt(
+          bestAsk
+        );
+
+  assert.equal(
+    remainsPassive,
+    true,
+    isBuy
+      ? "Preview buy price must remain below best bid."
+      : "Preview sell price must remain above best ask."
+  );
+
+  const avoidsCrossing =
+    isBuy
+      ? price.lt(
+          bestAsk
+        )
+      : price.gt(
+          bestBid
+        );
+
+  assert.equal(
+    avoidsCrossing,
+    true,
+    isBuy
+      ? "Preview buy price must remain below best ask."
+      : "Preview sell price must remain above best bid."
+  );
+
+  /*
+   * Preserve the previous BUY calculation as a
+   * temporary parity guard. SELL pricing comes only
+   * from preparePassiveOrder().
+   */
+  if (isBuy) {
+    const legacyBuyPrice =
+      bestBid
+        .mul("0.995")
+        .div(
+          market.tickSize
+        )
+        .floor()
+        .mul(
+          market.tickSize
+        )
+        .toDecimalPlaces(
+          market.pricePrecision,
+          Decimal.ROUND_DOWN
+        );
+
+    assert.equal(
+      price.eq(
+        legacyBuyPrice
+      ),
+      true,
+      "OrderIntent BUY price diverged from the legacy preview price."
+    );
+  }
 
   const targetNotional =
     intent.targetNotional;
@@ -701,8 +741,7 @@ async function main(): Promise<void> {
       symbol:
         "BTC-USD",
 
-      isBuy:
-        true,
+      isBuy,
 
       price:
         priceNumber,
@@ -845,6 +884,12 @@ async function main(): Promise<void> {
     );
 
     assert.equal(
+      canonicalAction.l.b,
+      isBuy,
+      "Canonical order side does not match the preview side."
+    );
+
+    assert.equal(
       new Decimal(
         canonicalAction
           .l.px
@@ -863,10 +908,21 @@ async function main(): Promise<void> {
     );
 
     const distanceBps =
-      bestBid
-        .minus(price)
-        .div(bestBid)
-        .mul(10_000);
+      isBuy
+        ? referencePrice
+            .minus(price)
+            .div(
+              referencePrice
+            )
+            .mul(10_000)
+        : price
+            .minus(
+              referencePrice
+            )
+            .div(
+              referencePrice
+            )
+            .mul(10_000);
 
     const preview = {
       version: 1,
@@ -881,7 +937,7 @@ async function main(): Promise<void> {
         "BTC-USD",
 
       side:
-        "BUY",
+        previewSide,
 
       orderType:
         "LIMIT",
@@ -926,6 +982,19 @@ async function main(): Promise<void> {
       targetNotional:
         targetNotional.toFixed(8),
 
+      distanceReference:
+        isBuy
+          ? "bestBid"
+          : "bestAsk",
+
+      distanceFromReferenceBps:
+        distanceBps.toFixed(4),
+
+      /*
+       * Compatibility alias for existing preview
+       * consumers. Use distanceFromReferenceBps
+       * for new integrations.
+       */
       distanceBelowBestBidBps:
         distanceBps.toFixed(4),
 
@@ -1051,9 +1120,13 @@ async function main(): Promise<void> {
         orderPrice:
           preview.price,
 
+        distanceReference:
+          preview
+            .distanceReference,
+
         distanceBps:
           preview
-            .distanceBelowBestBidBps,
+            .distanceFromReferenceBps,
 
         size:
           preview.size,
