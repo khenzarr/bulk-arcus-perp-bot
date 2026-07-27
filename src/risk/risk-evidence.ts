@@ -281,6 +281,16 @@ export type BuildRiskEvidenceV2Input = {
     string |
     number |
     null;
+
+  stopLossPlan: {
+    present:
+      boolean;
+
+    price:
+      string |
+      number |
+      null;
+  };
 };
 
 export type RiskEvidenceCandidateExpectation = {
@@ -329,6 +339,20 @@ export function buildRiskEvidenceV2(
       input.leverage
     );
 
+  const stopLossPrice =
+    normalizeOptionalNumeric(
+      input
+        .stopLossPlan
+        .price
+    );
+
+  const stopLossAvailable =
+    input
+      .stopLossPlan
+      .present &&
+    stopLossPrice !==
+      null;
+
   const decision:
     TradingRiskDecision =
       evaluateTradingRisk({
@@ -376,10 +400,10 @@ export function buildRiskEvidenceV2(
 
         stopLoss: {
           present:
-            false,
+            stopLossAvailable,
 
           price:
-            null,
+            stopLossPrice,
         },
 
         liquidationPrice:
@@ -468,19 +492,23 @@ export function buildRiskEvidenceV2(
 
       stopLoss: {
         status:
-          "unavailable",
+          stopLossAvailable
+            ? "available"
+            : "unavailable",
 
         source:
           "strategy",
 
         present:
-          false,
+          stopLossAvailable,
 
         price:
-          null,
+          stopLossPrice,
 
         reason:
-          "No versioned strategy stop-loss plan exists for this candidate.",
+          stopLossAvailable
+            ? null
+            : "No valid, fresh and candidate-matched Stop-Loss Plan V1 is available.",
       },
 
       liquidation: {

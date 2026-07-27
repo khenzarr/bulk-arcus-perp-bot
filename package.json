@@ -34,7 +34,9 @@
     "bot:testnet:canary": "tsx src/tools/bulk-testnet-canary.ts",
     "bot:testnet:soak": "tsx src/tools/bulk-testnet-shadow-soak.ts",
     "dashboard:local": "npm run typecheck && tsx src/dashboard/dashboard-main.ts",
-    "risk:testnet:evidence": "npm run typecheck && tsx src/tools/bulk-testnet-risk-evidence.ts"
+    "risk:testnet:evidence": "npm run typecheck && tsx src/tools/bulk-testnet-risk-evidence.ts",
+    "risk:testnet:stop-plan": "npm run typecheck && tsx src/tools/bulk-testnet-stop-loss-plan.ts",
+    "risk:testnet:prepare": "npm run bot:testnet:shadow && npm run risk:testnet:stop-plan && npm run risk:testnet:evidence"
   },
   "keywords": [],
   "author": "",

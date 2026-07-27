@@ -71,6 +71,14 @@ function buildEvidence() {
 
     leverage:
       "40",
+
+    stopLossPlan: {
+      present:
+        true,
+
+      price:
+        "64025",
+    },
   });
 }
 
@@ -78,7 +86,7 @@ describe(
   "Risk Evidence V2",
   () => {
     it(
-      "records only verified leverage and keeps missing sources unavailable",
+      "records verified leverage and stop-loss while keeping other sources unavailable",
       () => {
         const evidence =
           buildEvidence();
@@ -102,10 +110,16 @@ describe(
           evidence
             .evidence
             .stopLoss
-            .status
-        ).toBe(
-          "unavailable"
-        );
+        ).toMatchObject({
+          status:
+            "available",
+
+          present:
+            true,
+
+          price:
+            "64025",
+        });
 
         expect(
           evidence
@@ -149,7 +163,6 @@ describe(
         ).toEqual(
           expect.arrayContaining([
             "leverage-not-allowed",
-            "stop-loss-required",
             "liquidation-price-unavailable",
             "self-trade-prevention-required",
             "daily-pnl-unavailable",

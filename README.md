@@ -182,3 +182,29 @@ Current evidence classification:
 - Fills or ledger sourced and unavailable: daily realized PnL and consecutive-loss count.
 
 The lifecycle requires a fresh matching Risk Evidence V2 file and reevaluates the central risk decision. Missing evidence remains fail-closed. With the current 40x leverage and unavailable evidence sources, execution remains blocked before any private-key loading or order submission.
+
+## Stop-Loss Plan V1
+
+The strategy now produces a versioned, candidate-bound stop-loss plan before Risk Evidence V2 is generated.
+
+```powershell
+npm.cmd run risk:testnet:prepare
+```
+
+The preparation pipeline runs:
+
+1. Shadow preview, cancel-preview and read-only preflight.
+2. Stop-Loss Plan V1.
+3. Risk Evidence V2.
+
+Stop-Loss Plan V1 uses the immutable policy `fixed-entry-distance-150bps-v1`:
+
+- BUY candidate: stop price is 150 bps below entry.
+- SELL candidate: stop price is 150 bps above entry.
+- Price precision is preserved from the candidate entry price.
+- The plan expires after 60 seconds.
+- Candidate order ID, side, entry, size and notional must match exactly.
+
+The stop-loss planner performs zero network requests and never loads a private key, signs or submits a trading action. Risk Evidence V2 rejects missing, stale, mismatched or manually altered plans.
+
+Execution remains fail-closed because leverage, liquidation, self-trade-prevention and performance evidence are evaluated independently.

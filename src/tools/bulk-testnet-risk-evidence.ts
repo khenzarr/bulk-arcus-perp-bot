@@ -19,6 +19,11 @@ import {
   buildRiskEvidenceV2,
 } from "../risk/risk-evidence.js";
 
+import {
+  assertStopLossPlanMatchesCandidate,
+  stopLossPlanV1Schema,
+} from "../risk/stop-loss-plan.js";
+
 const MAX_PREFLIGHT_AGE_MS =
   60_000;
 
@@ -237,6 +242,42 @@ async function main():
       )
     );
 
+  const stopLossPlan =
+    stopLossPlanV1Schema.parse(
+      readJson(
+        resolve(
+          stateDirectory,
+          "bulk-testnet-stop-loss-plan-v1.json"
+        )
+      )
+    );
+
+  assertStopLossPlanMatchesCandidate(
+    stopLossPlan,
+    {
+      orderId:
+        preview.orderId,
+
+      symbol:
+        preview.symbol,
+
+      side:
+        preview.side,
+
+      entryPrice:
+        preview.price,
+
+      size:
+        preview.size,
+
+      notional:
+        preview.notional,
+
+      maxAgeMs:
+        MAX_PREFLIGHT_AGE_MS,
+    }
+  );
+
   assertSame(
     preflight.orderId,
     preview.orderId,
@@ -370,6 +411,18 @@ async function main():
         preflight
           .btcLeverage ??
         null,
+
+      stopLossPlan: {
+        present:
+          stopLossPlan
+            .stopLoss
+            .present,
+
+        price:
+          stopLossPlan
+            .stopLoss
+            .price,
+      },
     });
 
   mkdirSync(
