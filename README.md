@@ -284,3 +284,42 @@ BULK_TESTNET_LEVERAGE_ACTION_DIGEST_CONFIRM=<exact signed-preview action digest>
 ```
 
 General live trading, lifecycle, canary, and real-money execution remain disabled.
+
+## Native Risk Evidence V3
+
+The standard preparation command now produces Risk Evidence V3:
+
+```powershell
+npm.cmd run risk:testnet:prepare
+```
+
+The pipeline remains testnet-only and runs:
+
+1. Local agent-signed order preview and cancel preview with no network submission.
+2. Unsigned read-only account preflight.
+3. Candidate-bound Stop-Loss Plan V1.
+4. Four unsigned account queries: `fullAccount`, `fills`, closed `positions`, and `orderHistory`.
+5. Risk Evidence V3.
+
+Risk Evidence V3 uses the current BTC-USD leverage setting, candidate stop plan, Bulk same-account native self-trade prevention, closed-position performance history, and a strict first-entry liquidation policy.
+
+The liquidation policy never invents a liquidation price. An actual exchange liquidation price is required whenever a position already exists. Before the first entry only, missing liquidation price is accepted when the fresh account state proves all of the following:
+
+- zero positions;
+- zero open orders;
+- zero gross notional;
+- zero margin used;
+- allowed 2x or 3x leverage;
+- candidate and projected margin remain within the conservative V2 limits.
+
+The matching-engine STP evidence is scoped to the same Bulk master account. The documented aggressive self-crossing result is `cancelledSelfCrossing`.
+
+Daily performance is derived from closed positions in UTC order:
+
+```text
+net result = realizedPnl - fees + funding
+```
+
+Empty but successfully queried closed-position history is valid evidence of daily result `0` and consecutive losses `0`.
+
+The tool loads no private key, creates no signature, persists no raw API response, and submits no user setting, order, cancellation, or trading action. General execution, lifecycle, canary, and real-money trading remain disabled.

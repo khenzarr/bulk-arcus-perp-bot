@@ -118,6 +118,9 @@ export type TradingRiskInput = {
   liquidationPrice?:
     OptionalNumericInput;
 
+  flatEntryLiquidationProtection?:
+    boolean;
+
   selfTradePrevention?:
     boolean;
 
@@ -223,6 +226,11 @@ export type TradingRiskDecision = {
     liquidationDistancePct:
       string |
       null;
+
+    liquidationMode:
+      | "actual"
+      | "flat-entry"
+      | "unavailable";
 
     selfTradePrevention:
       boolean;
@@ -462,6 +470,11 @@ export function evaluateTradingRisk(
         .liquidationPrice
     );
 
+  const flatEntryLiquidationProtectionRequested =
+    input
+      .flatEntryLiquidationProtection ===
+    true;
+
   const dailyRealizedPnl =
     optionalDecimal(
       input.performance
@@ -558,6 +571,47 @@ export function evaluateTradingRisk(
       : marginUsed.plus(
           proposedOrderMargin
         );
+
+  const accountFlatForFirstEntry =
+    input.account
+      .positionCount ===
+      0 &&
+    input.account
+      .openOrderCount ===
+      0 &&
+    existingGrossNotional.eq(
+      0
+    ) &&
+    marginUsed.eq(
+      0
+    );
+
+  const flatEntryLiquidationProtectionValid =
+    flatEntryLiquidationProtectionRequested &&
+    accountFlatForFirstEntry &&
+    !input.reduceOnly &&
+    leverageAllowed &&
+    proposedOrderMargin !==
+      null &&
+    proposedOrderMargin.lte(
+      maxOrderMargin
+    ) &&
+    projectedMarginUsed !==
+      null &&
+    projectedMarginUsed.lte(
+      maxTotalMargin
+    );
+
+  const liquidationMode:
+    | "actual"
+    | "flat-entry"
+    | "unavailable" =
+      liquidationPrice !==
+        null
+        ? "actual"
+        : flatEntryLiquidationProtectionValid
+          ? "flat-entry"
+          : "unavailable";
 
   let liquidationDistancePct:
     Decimal | null =
@@ -915,8 +969,16 @@ export function evaluateTradingRisk(
 
   addViolation(
     violations,
+    flatEntryLiquidationProtectionRequested &&
+    !flatEntryLiquidationProtectionValid,
+    "flat-entry-liquidation-proof-invalid"
+  );
+
+  addViolation(
+    violations,
     liquidationPrice ===
-      null,
+      null &&
+    !flatEntryLiquidationProtectionValid,
     "liquidation-price-unavailable"
   );
 
@@ -1123,6 +1185,8 @@ export function evaluateTradingRisk(
         liquidationDistancePct
           ?.toString() ??
         null,
+
+      liquidationMode,
 
       selfTradePrevention:
         input

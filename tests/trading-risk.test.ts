@@ -666,6 +666,108 @@ describe(
     );
 
     it(
+      "allows a verified flat-account first entry without fabricating a liquidation price",
+      () => {
+        const decision =
+          evaluateTradingRisk(
+            validInput({
+              liquidationPrice:
+                null,
+
+              flatEntryLiquidationProtection:
+                true,
+            })
+          );
+
+        expect(
+          decision.allowed
+        ).toBe(
+          true
+        );
+
+        expect(
+          decision.violations
+        ).not.toContain(
+          "liquidation-price-unavailable"
+        );
+
+        expect(
+          decision
+            .metrics
+            .liquidationMode
+        ).toBe(
+          "flat-entry"
+        );
+      }
+    );
+
+    it(
+      "rejects a flat-entry liquidation claim when the account is not flat",
+      () => {
+        const decision =
+          evaluateTradingRisk(
+            validInput({
+              liquidationPrice:
+                null,
+
+              flatEntryLiquidationProtection:
+                true,
+
+              account: {
+                ...validInput()
+                  .account,
+
+                grossNotional:
+                  "10",
+
+                marginUsed:
+                  "5",
+
+                positionCount:
+                  1,
+              },
+            })
+          );
+
+        expect(
+          decision.violations
+        ).toEqual(
+          expect.arrayContaining([
+            "flat-entry-liquidation-proof-invalid",
+            "liquidation-price-unavailable",
+          ])
+        );
+      }
+    );
+
+    it(
+      "keeps missing liquidation evidence blocked without the explicit flat-entry policy",
+      () => {
+        const decision =
+          evaluateTradingRisk(
+            validInput({
+              liquidationPrice:
+                null,
+            })
+          );
+
+        expect(
+          decision.violations
+        ).toContain(
+          "liquidation-price-unavailable"
+        );
+
+        expect(
+          decision
+            .metrics
+            .liquidationMode
+        ).toBe(
+          "unavailable"
+        );
+      }
+    );
+
+    it(
       "requires self-trade prevention evidence",
       () => {
         const decision =

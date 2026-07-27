@@ -44,9 +44,9 @@ import {
 } from "../config/env.js";
 
 import {
-  assertRiskEvidenceMatchesCandidate,
-  riskEvidenceV2Schema,
-} from "../risk/risk-evidence.js";
+  assertRiskEvidenceV3MatchesCandidate,
+  riskEvidenceV3Schema,
+} from "../risk/native-risk-evidence.js";
 
 import {
   assertTradingRiskAllowed,
@@ -976,7 +976,7 @@ async function main(): Promise<void> {
   const riskEvidencePath =
     resolve(
       ".state",
-      "bulk-testnet-risk-evidence-v2.json"
+      "bulk-testnet-risk-evidence-v3.json"
     );
 
   if (
@@ -985,18 +985,18 @@ async function main(): Promise<void> {
     )
   ) {
     throw new Error(
-      "Risk Evidence V2 is missing. Run risk:testnet:evidence after the read-only shadow pipeline."
+      "Risk Evidence V3 is missing. Run risk:testnet:prepare before any lifecycle audit."
     );
   }
 
   const riskEvidence =
-    riskEvidenceV2Schema.parse(
+    riskEvidenceV3Schema.parse(
       readJson(
         riskEvidencePath
       )
     );
 
-  assertRiskEvidenceMatchesCandidate(
+  assertRiskEvidenceV3MatchesCandidate(
     riskEvidence,
     {
       orderId:
@@ -1134,6 +1134,17 @@ async function main(): Promise<void> {
               .liquidation
               .price
           : null,
+
+      flatEntryLiquidationProtection:
+        riskEvidence
+          .evidence
+          .liquidation
+          .status ===
+        "flat-entry" &&
+        riskEvidence
+          .evidence
+          .liquidation
+          .flatAccountVerified,
 
       selfTradePrevention:
         riskEvidence
