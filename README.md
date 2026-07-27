@@ -1,0 +1,95 @@
+# Bulk Arcus Perp Bot
+
+Safety-first TypeScript foundation for validating perpetual order flows on Bulk and Arcus.
+
+## Safety defaults
+
+    BOT_MODE=read-only
+    ENABLE_TRADING=false
+    BULK_TESTNET_PREVIEW_SIDE=BUY
+
+Preview and shadow commands do not submit orders or cancellation requests.
+
+The real `.env` file, `.state/`, private keys and secret files are ignored by Git.
+
+## Quality checks
+
+    npm.cmd run check
+
+This runs typecheck, all tests and the TypeScript build.
+
+## Read-only BUY preview
+
+BUY is the default side:
+
+    Remove-Item Env:BULK_TESTNET_PREVIEW_SIDE -ErrorAction SilentlyContinue
+    npm.cmd run order:testnet:preview
+
+BUY uses best bid as its reference, rounds down to a valid tick and keeps `networkSubmission` false.
+
+## Read-only SELL preview
+
+Use a temporary PowerShell override:
+
+    $env:BULK_TESTNET_PREVIEW_SIDE = "SELL"
+    npm.cmd run order:testnet:preview
+    Remove-Item Env:BULK_TESTNET_PREVIEW_SIDE -ErrorAction SilentlyContinue
+
+SELL uses best ask as its reference, rounds up to a valid tick and keeps `networkSubmission` false.
+
+Accepted values are `BUY` and `SELL`. Any other value fails environment validation.
+
+## Read-only shadow workflow
+
+    npm.cmd run bot:testnet:shadow
+
+The shadow chain runs:
+
+    order:testnet:preview
+    order:testnet:cancel-preview
+    order:testnet:preflight
+
+It validates and signs payloads locally without submitting an order or cancellation request.
+
+## Testnet execution warning
+
+The following commands are not read-only:
+
+    npm.cmd run order:testnet:lifecycle
+    npm.cmd run bot:testnet:canary
+
+They can submit and cancel a real order on Bulk testnet after explicit confirmation gates pass.
+
+Do not run them during ordinary development, tests or shadow observation.
+
+## Kill switch
+
+Canary execution stops when this file exists:
+
+    .state/BULK_KILL_SWITCH
+
+## Side-aware flow
+
+    BULK_TESTNET_PREVIEW_SIDE
+              |
+              v
+    OrderIntent.side
+              |
+              v
+    preparePassiveOrder
+              |
+              +-- BUY  -> best bid -> round down
+              +-- SELL -> best ask -> round up
+              |
+              v
+    Preflight -> Lifecycle -> Canary side parity
+
+## Repository hygiene
+
+Before every commit:
+
+    git status --short
+    git diff --check
+    npm.cmd run check
+
+Never stage `.env`, secrets, private keys, signed payloads or `.state` evidence.
