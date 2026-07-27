@@ -208,3 +208,38 @@ Stop-Loss Plan V1 uses the immutable policy `fixed-entry-distance-150bps-v1`:
 The stop-loss planner performs zero network requests and never loads a private key, signs or submits a trading action. Risk Evidence V2 rejects missing, stale, mismatched or manually altered plans.
 
 Execution remains fail-closed because leverage, liquidation, self-trade-prevention and performance evidence are evaluated independently.
+
+## Leverage Settings Preview V1
+
+Create a declarative, unsigned BTC-USD leverage-change intent:
+
+```powershell
+npm.cmd run leverage:testnet:preview
+```
+
+The preview is fixed to a conservative 2x target. It reads the latest local preflight and writes:
+
+```text
+.state/bulk-testnet-leverage-settings-intent-v1.json
+```
+
+The preview records the verified `bulk-keychain@0.1.21` signer contract:
+
+```typescript
+signUserSettings([
+  {
+    symbol: "BTC-USD",
+    leverage: 2,
+  },
+])
+```
+
+The package is backed by a native N-API binary, so the JavaScript-visible audit does not expose canonical action bytes. The preview therefore remains declarative and intentionally does not load a private key, create a signature or submit a user-settings update.
+
+A later submit tool must require the exact phrase:
+
+```text
+SET BTC-USD LEVERAGE TO 2X
+```
+
+No submit command is implemented by this phase.

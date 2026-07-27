@@ -36,7 +36,8 @@
     "dashboard:local": "npm run typecheck && tsx src/dashboard/dashboard-main.ts",
     "risk:testnet:evidence": "npm run typecheck && tsx src/tools/bulk-testnet-risk-evidence.ts",
     "risk:testnet:stop-plan": "npm run typecheck && tsx src/tools/bulk-testnet-stop-loss-plan.ts",
-    "risk:testnet:prepare": "npm run bot:testnet:shadow && npm run risk:testnet:stop-plan && npm run risk:testnet:evidence"
+    "risk:testnet:prepare": "npm run bot:testnet:shadow && npm run risk:testnet:stop-plan && npm run risk:testnet:evidence",
+    "leverage:testnet:preview": "npm run typecheck && tsx src/tools/bulk-testnet-leverage-preview.ts"
   },
   "keywords": [],
   "author": "",
