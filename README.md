@@ -37,7 +37,7 @@ Use a temporary PowerShell override:
 
 SELL uses best ask as its reference, rounds up to a valid tick and keeps `networkSubmission` false.
 
-Accepted values are `BUY` and `SELL`. Any other value fails environment validation.
+Accepted values are `BUY` n `SELL`. Any other value fails environment validation.
 
 ## Read-only shadow workflow
 
